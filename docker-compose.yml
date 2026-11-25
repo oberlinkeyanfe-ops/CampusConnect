@@ -1,0 +1,67 @@
+# CampusConnect - Service Etudiant (MVP autonome)
+#   docker compose up -d --build      puis http://localhost:3000
+# Le profil "demo" fournit des comptes de test tant que l'Auth Service de l'equipe n'est pas branche.
+
+name: campusconnect-etudiant
+
+services:
+  student-db:
+    image: postgres:16-alpine
+    container_name: student-db
+    environment:
+      POSTGRES_DB: student_db
+      POSTGRES_USER: campus
+      POSTGRES_PASSWORD: campus
+    ports: ["5433:5432"]
+    volumes: [student-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U campus -d student_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: rabbitmq
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  student-service:
+    build: ./student-service
+    image: campusconnect/student-service:1.0.0
+    # Pas de container_name : plusieurs instances possibles (docker compose up -d --scale student-service=3)
+    environment:
+      SPRING_PROFILES_ACTIVE: ${STUDENT_PROFILE-demo}
+      DB_HOST: student-db
+      DB_PORT: 5432
+      RABBITMQ_HOST: rabbitmq
+      JWT_SECRET: ${JWT_SECRET:-campusconnect-dev-secret-key-change-me-0123456789}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
+      # Integration Spring Cloud (Config Server, Eureka) : passer a true quand l'infrastructure de l'equipe tourne
+      CONFIG_ENABLED: ${CONFIG_ENABLED:-false}
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-false}
+    ports: ["8082-8084:8082"]
+    depends_on:
+      student-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    image: campusconnect/student-frontend:1.0.0
+    container_name: student-frontend
+    environment:
+      API_UPSTREAM: ${API_UPSTREAM:-http://student-service:8082}
+    ports: ["3000:80"]
+    depends_on:
+      student-service: { condition: service_started }
+    restart: unless-stopped
+
+volumes:
+  student-data:

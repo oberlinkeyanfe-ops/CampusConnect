@@ -1,0 +1,7 @@
+target/
+node_modules/
+dist/
+*.iml
+.idea/
+.vscode/
+tests/load/reports/run-*/

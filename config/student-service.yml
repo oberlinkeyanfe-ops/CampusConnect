@@ -1,0 +1,18 @@
+# A deposer dans le depot Git du Config Server de l'equipe (fichier student-service.yml).
+# Les valeurs communes (JWT, RabbitMQ, Eureka) viennent du fichier application.yml partage.
+server:
+  port: ${SERVER_PORT:8082}
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:student-db}:${DB_PORT:5432}/${DB_NAME:student_db}
+    username: ${DB_USER:campus}
+    password: ${DB_PASSWORD:campus}
+
+student:
+  matricule-prefix: ${MATRICULE_PREFIX:26}
+  messaging:
+    queue: student.user-registered
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:3000}
+  cmm:
+    satisfaction-threshold: ${CMM_THRESHOLD:60}

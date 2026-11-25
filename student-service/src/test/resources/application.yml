@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: student-service
+  cloud:
+    config:
+      enabled: false
+    discovery:
+      enabled: false
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+eureka:
+  client:
+    enabled: false
+
+management:
+  tracing:
+    enabled: false
+  zipkin:
+    tracing:
+      export:
+        enabled: false
+
+security:
+  jwt:
+    secret: test-secret-key-for-campusconnect-unit-tests-0123456789
+
+student:
+  matricule-prefix: "26"
+  messaging:
+    queue: student.user-registered
+  public-base-url: http://localhost:3000/
+  cmm:
+    satisfaction-threshold: 60
+
+messaging:
+  exchange: campus.events
+  routing-keys:
+    user-registered: user.registered

@@ -1,0 +1,95 @@
+{
+  "consumer": {
+    "name": "student-service"
+  },
+  "messages": [
+    {
+      "contents": {
+        "email": "awa.ngono@uy1.cm",
+        "firstName": "Awa",
+        "lastName": "Ngono",
+        "occurredAt": "2026-11-24T08:15:30.123456Z",
+        "role": "STUDENT",
+        "userId": "e2490de5-5bd3-43d5-b7c4-526e33f71304"
+      },
+      "description": "a user registered event for a new student",
+      "generators": {
+        "body": {
+          "$.userId": {
+            "type": "Uuid"
+          }
+        }
+      },
+      "matchingRules": {
+        "body": {
+          "$.email": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[^@\\s]+@[^@\\s]+$"
+              }
+            ]
+          },
+          "$.firstName": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.lastName": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.occurredAt": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+              }
+            ]
+          },
+          "$.role": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "STUDENT|LECTURER|ADMIN"
+              }
+            ]
+          },
+          "$.userId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          }
+        }
+      },
+      "metaData": {
+        "contentType": "application/json"
+      }
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.6.14"
+    },
+    "pactSpecification": {
+      "version": "3.0.0"
+    }
+  },
+  "provider": {
+    "name": "auth-service"
+  }
+}

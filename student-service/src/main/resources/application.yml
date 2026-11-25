@@ -1,0 +1,84 @@
+# Configuration autonome du Service Etudiant.
+# Integration a l'architecture Spring Cloud de l'equipe : activer CONFIG_ENABLED et EUREKA_ENABLED
+# (les valeurs du depot Git du Config Server remplacent alors celles-ci).
+server:
+  port: ${SERVER_PORT:8082}
+  shutdown: graceful
+
+spring:
+  application:
+    name: student-service
+  config:
+    import: optional:configserver:${CONFIG_SERVER_URI:http://localhost:8888}
+  cloud:
+    config:
+      enabled: ${CONFIG_ENABLED:false}
+      fail-fast: false
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:student_db}
+    username: ${DB_USER:campus}
+    password: ${DB_PASSWORD:campus}
+    hikari:
+      maximum-pool-size: 20
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        auto-startup: ${MESSAGING_ENABLED:true}
+        default-requeue-rejected: false
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:false}
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+# Contrat avec l'Auth Service : jeton HS256, claims sub (id utilisateur), role, email
+security:
+  jwt:
+    secret: ${JWT_SECRET:campusconnect-dev-secret-key-change-me-0123456789}
+    issuer: campusconnect-auth
+
+student:
+  matricule-prefix: ${MATRICULE_PREFIX:26}
+  messaging:
+    queue: student.user-registered
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:3000}
+  cmm:
+    satisfaction-threshold: ${CMM_THRESHOLD:60}
+
+messaging:
+  exchange: campus.events
+  routing-keys:
+    user-registered: user.registered
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    enabled: ${TRACING_ENABLED:false}
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_URI:http://localhost:9411/api/v2/spans}
+  health:
+    rabbit:
+      enabled: ${MESSAGING_ENABLED:true}

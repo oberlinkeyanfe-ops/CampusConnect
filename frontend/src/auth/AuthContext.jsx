@@ -1,0 +1,85 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { api, setUnauthorizedHandler, tokenStore } from '../api/client.js';
+
+const AuthContext = createContext(null);
+
+function decode(token) {
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = decodeURIComponent(
+      atob(payload).split('').map((c) => `%${c.charCodeAt(0).toString(16).padStart(2, '0')}`).join('')
+    );
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+}
+
+function sessionFrom(token) {
+  const claims = token ? decode(token) : null;
+  if (!claims || (claims.exp && claims.exp * 1000 < Date.now())) return null;
+  return {
+    token,
+    userId: claims.sub,
+    role: claims.role,
+    email: claims.email,
+    name: claims.name || claims.email
+  };
+}
+
+export function AuthProvider({ children }) {
+  const [session, setSession] = useState(() => sessionFrom(tokenStore.get()));
+  const [expired, setExpired] = useState(false);
+
+  const open = useCallback((token) => {
+    const next = sessionFrom(token);
+    if (!next) throw new Error('Jeton reçu invalide.');
+    tokenStore.set(token);
+    setExpired(false);
+    setSession(next);
+    return next;
+  }, []);
+
+  const logout = useCallback(() => {
+    tokenStore.clear();
+    setSession(null);
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      tokenStore.clear();
+      setExpired(true);
+      setSession(null);
+    });
+  }, []);
+
+  const value = useMemo(() => ({
+    session,
+    expired,
+    isStaff: session?.role === 'ADMIN' || session?.role === 'LECTURER',
+    isAdmin: session?.role === 'ADMIN',
+    isStudent: session?.role === 'STUDENT',
+    // Connexion par l'Auth Service de l'equipe (via la Gateway)
+    login: async (email, password) => {
+      const response = await api.post('/auth/login', { email, password }, { auth: false });
+      return open(response.accessToken);
+    },
+    // Connexion de demonstration fournie par le Service Etudiant (profil demo)
+    demoLogin: async (userId) => {
+      const response = await api.post('/demo/token', { userId }, { auth: false });
+      return open(response.accessToken);
+    },
+    logout
+  }), [session, expired, open, logout]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  return useContext(AuthContext);
+}
+
+export function homePath(role) {
+  if (role === 'STUDENT') return '/mon-espace';
+  return role === 'LECTURER' ? '/enseignant' : '/scolarite';
+}

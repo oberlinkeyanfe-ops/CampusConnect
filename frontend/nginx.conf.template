@@ -1,0 +1,37 @@
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Resolution DNS a chaud : le service peut demarrer apres le frontend,
+    # ou etre redemarre / mis a l'echelle sans faire tomber Nginx.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+
+    # Cible de l'API : Service Etudiant en autonome, Gateway de l'equipe une fois integre
+    # (variable API_UPSTREAM, ex. http://api-gateway:8080).
+    set $api_upstream ${API_UPSTREAM};
+
+    location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    location /api/ {
+        proxy_pass $api_upstream$request_uri;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 30s;
+        proxy_next_upstream error timeout http_502 http_503;
+    }
+
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

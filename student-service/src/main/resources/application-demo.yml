@@ -1,0 +1,8 @@
+# Profil de demonstration : tant que l'Auth Service de l'equipe n'est pas branche,
+# le service emet lui-meme des jetons de test et charge un jeu de donnees realiste.
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/demo
+
+demo:
+  enabled: true
