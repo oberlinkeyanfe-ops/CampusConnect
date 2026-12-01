@@ -27,27 +27,9 @@ server {
         proxy_read_timeout 30s;
     }
 
-    # Service Cours et Service Inscriptions (en integration : la Gateway de l'equipe pour les deux)
-    set $course_api_upstream ${COURSE_API_UPSTREAM};
-    set $enrollment_api_upstream ${ENROLLMENT_API_UPSTREAM};
-
-    location ^~ /api/courses {
-        proxy_pass $course_api_upstream$request_uri;
-        proxy_set_header Host $proxy_host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 30s;
-    }
-
-    location ^~ /api/enrollments {
-        proxy_pass $enrollment_api_upstream$request_uri;
-        proxy_set_header Host $proxy_host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 30s;
-        # Plusieurs instances (docker compose --scale) : on tente la suivante si l'une ne repond pas
-        proxy_next_upstream error timeout http_502 http_503;
-    }
+    # Routes facultatives d'autres services (ex. Cours et Inscriptions, installees par frontend/Dockerfile).
+    # Aucun fichier present : rien n'est ajoute, la configuration reste valide.
+    include /etc/nginx/conf.d/locations/*.conf;
 
     location /api/ {
         proxy_pass $api_upstream$request_uri;
