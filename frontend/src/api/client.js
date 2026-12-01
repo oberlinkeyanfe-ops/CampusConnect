@@ -1,5 +1,10 @@
 const TOKEN_KEY = 'cc.token';
 
+// Base de l'API. Vide par defaut : les appels restent relatifs (/api/...) et sont relayes
+// par Nginx en local, ou par la regle de reecriture de l'hebergeur. Renseigner VITE_API_BASE
+// (ex. https://campusconnect-gateway-9uhz.onrender.com) pour appeler la Gateway directement.
+const API_BASE = (import.meta.env?.VITE_API_BASE ?? '').replace(/\/$/, '');
+
 export const tokenStore = {
   get: () => sessionStorage.getItem(TOKEN_KEY),
   set: (token) => sessionStorage.setItem(TOKEN_KEY, token),
@@ -39,7 +44,7 @@ async function request(method, path, { body, auth = true, raw = false } = {}) {
 
   let response;
   try {
-    response = await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    response = await fetch(`${API_BASE}/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
     throw new ApiError(0, 'Impossible de joindre le serveur. Vérifiez que le service est démarré.');
   }
