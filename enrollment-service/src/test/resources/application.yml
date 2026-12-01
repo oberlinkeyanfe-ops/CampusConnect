@@ -1,0 +1,49 @@
+spring:
+  application:
+    name: enrollment-service
+  cloud:
+    config:
+      enabled: false
+    discovery:
+      enabled: false
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  rabbitmq:
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+
+eureka:
+  client:
+    enabled: false
+
+management:
+  tracing:
+    enabled: false
+  zipkin:
+    tracing:
+      export:
+        enabled: false
+
+security:
+  jwt:
+    secret: test-secret-key-for-campusconnect-unit-tests-0123456789
+
+clients:
+  student-service:
+    url: http://localhost:18082
+  course-service:
+    url: http://localhost:18085
+  connect-timeout: 1s
+  read-timeout: 2s
+
+messaging:
+  exchange: campus.events
+
+outbox:
+  enabled: true
+  batch-size: 100
+  poll-delay-ms: 200

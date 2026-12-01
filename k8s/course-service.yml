@@ -1,0 +1,179 @@
+# Service Cours sur Kubernetes (mode production)
+#   kubectl apply -f k8s/student-service.yml   (cree le namespace campusconnect)
+#   kubectl apply -f k8s/course-service.yml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: course-secrets
+  namespace: campusconnect
+type: Opaque
+stringData:
+  # A remplacer avant tout deploiement reel (kubectl create secret ... ou Sealed Secrets)
+  JWT_SECRET: campusconnect-prod-secret-key-change-me-0123456789
+  DB_USER: campus
+  DB_PASSWORD: campus
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: course-config
+  namespace: campusconnect
+data:
+  DB_HOST: course-db
+  DB_PORT: "5432"
+  RABBITMQ_HOST: rabbitmq
+  CONFIG_ENABLED: "true"
+  CONFIG_SERVER_URI: http://config-server:8888
+  EUREKA_ENABLED: "true"
+  EUREKA_URI: http://discovery-server:8761/eureka
+  JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: course-db
+  namespace: campusconnect
+spec:
+  clusterIP: None
+  selector: { app: course-db }
+  ports: [{ port: 5432, name: postgres }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: course-db
+  namespace: campusconnect
+spec:
+  serviceName: course-db
+  replicas: 1
+  selector:
+    matchLabels: { app: course-db }
+  template:
+    metadata:
+      labels: { app: course-db }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_DB, value: course_db }
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: course-secrets, key: DB_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: course-secrets, key: DB_PASSWORD } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "campus", "-d", "course_db"] }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 1Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: course-service
+  namespace: campusconnect
+  labels: { app: course-service }
+spec:
+  selector: { app: course-service }
+  ports: [{ port: 8085, targetPort: 8085, name: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: course-service
+  namespace: campusconnect
+  labels: { app: course-service }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels: { app: course-service }
+  template:
+    metadata:
+      labels: { app: course-service }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8085"
+    spec:
+      containers:
+        - name: course-service
+          image: campusconnect/course-service:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8085 }]
+          envFrom:
+            - configMapRef: { name: course-config }
+            - secretRef: { name: course-secrets }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "1", memory: 768Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health, port: 8085 }
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8085 }
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8085 }
+            periodSeconds: 5
+            failureThreshold: 3
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: course-service
+  namespace: campusconnect
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: course-service }
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies: [{ type: Pods, value: 2, periodSeconds: 30 }]
+    scaleDown:
+      stabilizationWindowSeconds: 120
+      policies: [{ type: Pods, value: 1, periodSeconds: 60 }]
+---
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: course-service
+  namespace: campusconnect
+spec:
+  targetRef: { apiVersion: apps/v1, kind: Deployment, name: course-service }
+  updatePolicy: { updateMode: "Off" }
+  resourcePolicy:
+    containerPolicies:
+      - containerName: course-service
+        minAllowed: { cpu: 100m, memory: 384Mi }
+        maxAllowed: { cpu: "2", memory: 2Gi }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: course-service
+  namespace: campusconnect
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: course-service }

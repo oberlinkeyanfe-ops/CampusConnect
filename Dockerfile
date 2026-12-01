@@ -12,6 +12,8 @@ FROM nginx:1.27-alpine
 
 ENV API_UPSTREAM=http://student-service:8082
 ENV AUTH_API_UPSTREAM=http://auth-service:8081
+ENV COURSE_API_UPSTREAM=http://course-service:8085
+ENV ENROLLMENT_API_UPSTREAM=http://enrollment-service:8086
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 
 COPY frontend/nginx.conf.template /etc/nginx/templates/default.conf.template

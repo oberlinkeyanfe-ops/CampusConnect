@@ -1,0 +1,285 @@
+{
+  "consumer": {
+    "name": "enrollment-service"
+  },
+  "interactions": [
+    {
+      "description": "le dossier d'un compte sans dossier etudiant",
+      "providerStates": [
+        {
+          "name": "aucun dossier etudiant n'est rattache au compte connecte"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Authorization": "Bearer jeton-etudiant"
+        },
+        "matchingRules": {
+          "header": {
+            "Authorization": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "Bearer [A-Za-z0-9._-]+"
+                }
+              ]
+            }
+          }
+        },
+        "method": "GET",
+        "path": "/api/students/me"
+      },
+      "response": {
+        "status": 404
+      }
+    },
+    {
+      "description": "le dossier d'un etudiant demande par la scolarite",
+      "providerStates": [
+        {
+          "name": "un etudiant actif est rattache au compte 10000000-0000-4000-8000-000000000001"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Authorization": "Bearer jeton-admin"
+        },
+        "matchingRules": {
+          "header": {
+            "Authorization": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "Bearer [A-Za-z0-9._-]+"
+                }
+              ]
+            }
+          }
+        },
+        "method": "GET",
+        "path": "/api/students/by-user/10000000-0000-4000-8000-000000000001"
+      },
+      "response": {
+        "body": {
+          "email": "aline.mbarga@etu.campusconnect.cm",
+          "firstName": "Aline",
+          "id": "a0000000-0000-4000-8000-000000000001",
+          "lastName": "Mbarga",
+          "matricule": "26CC00001",
+          "status": "ACTIVE",
+          "userId": "10000000-0000-4000-8000-000000000001"
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=UTF-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$.email": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.firstName": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                }
+              ]
+            },
+            "$.lastName": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.matricule": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{2}CC\\d{5}"
+                }
+              ]
+            },
+            "$.status": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "ACTIVE|SUSPENDED|GRADUATED|WITHDRAWN"
+                }
+              ]
+            },
+            "$.userId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "application/json(;\\s?charset=[\\w\\-]+)?"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "le dossier de l'etudiant connecte",
+      "providerStates": [
+        {
+          "name": "un etudiant actif est rattache au compte 10000000-0000-4000-8000-000000000001"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Authorization": "Bearer jeton-etudiant"
+        },
+        "matchingRules": {
+          "header": {
+            "Authorization": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "Bearer [A-Za-z0-9._-]+"
+                }
+              ]
+            }
+          }
+        },
+        "method": "GET",
+        "path": "/api/students/me"
+      },
+      "response": {
+        "body": {
+          "email": "aline.mbarga@etu.campusconnect.cm",
+          "firstName": "Aline",
+          "id": "a0000000-0000-4000-8000-000000000001",
+          "lastName": "Mbarga",
+          "matricule": "26CC00001",
+          "status": "ACTIVE",
+          "userId": "10000000-0000-4000-8000-000000000001"
+        },
+        "headers": {
+          "Content-Type": "application/json; charset=UTF-8"
+        },
+        "matchingRules": {
+          "body": {
+            "$.email": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.firstName": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                }
+              ]
+            },
+            "$.lastName": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.matricule": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{2}CC\\d{5}"
+                }
+              ]
+            },
+            "$.status": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "ACTIVE|SUSPENDED|GRADUATED|WITHDRAWN"
+                }
+              ]
+            },
+            "$.userId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                }
+              ]
+            }
+          },
+          "header": {
+            "Content-Type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "application/json(;\\s?charset=[\\w\\-]+)?"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.6.14"
+    },
+    "pactSpecification": {
+      "version": "3.0.0"
+    }
+  },
+  "provider": {
+    "name": "student-service"
+  }
+}
