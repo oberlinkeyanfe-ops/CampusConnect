@@ -69,7 +69,9 @@ resilience4j:
       default:
         slidingWindowSize: 20
         failureRateThreshold: 50
-        waitDurationInOpenState: 10s
+        waitDurationInOpenState: ${GATEWAY_CB_WAIT:10s}
+        slowCallDurationThreshold: ${GATEWAY_SLOW_CALL:10s}
+        slowCallRateThreshold: 100
         permittedNumberOfCallsInHalfOpenState: 5
     instances:
       authCircuitBreaker: { baseConfig: default }
@@ -79,7 +81,9 @@ resilience4j:
   timelimiter:
     configs:
       default:
-        timeoutDuration: 20s
+        # Deploiement gratuit (Render) : un service endormi met ~60 s a repondre,
+        # d'ou GATEWAY_TIMEOUT=90s en ligne. 20 s suffisent en local et en production reelle.
+        timeoutDuration: ${GATEWAY_TIMEOUT:20s}
 
 eureka:
   client:
