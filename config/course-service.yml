@@ -1,0 +1,19 @@
+# A deposer dans le depot Git du Config Server de l'equipe (fichier course-service.yml).
+# Les valeurs communes (JWT, RabbitMQ, Eureka) viennent du fichier application.yml partage.
+server:
+  port: ${SERVER_PORT:8085}
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:course-db}:${DB_PORT:5432}/${DB_NAME:course_db}
+    username: ${DB_USER:campus}
+    password: ${DB_PASSWORD:campus}
+
+course:
+  messaging:
+    queue: course.enrollment-events
+  grading:
+    continuous-weight: ${GRADE_CC_WEIGHT:0.3}
+    practical-weight: ${GRADE_TP_WEIGHT:0.2}
+    exam-weight: ${GRADE_EXAM_WEIGHT:0.5}
+    pass-mark: ${GRADE_PASS_MARK:10}

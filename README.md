@@ -8,6 +8,19 @@ Microservice **Student Service** du projet CampusConnect (INF4057), livré en MV
 
 Le service fonctionne seul. Il est prêt à être branché sur l'Auth Service, la Gateway, le Config Server et Eureka de l'équipe, sans modifier son code (voir [`docs/integration.md`](docs/integration.md)).
 
+### Course Service et Enrollment Service
+
+Le dépôt contient aussi deux microservices construits sur le même socle (détails : [`docs/course-enrollment.md`](docs/course-enrollment.md)) :
+
+- **course-service** (port 8085, `course_db`) : catalogue des cours, affectation des enseignants, notes (contrôle continu, TP, examen) et **performance des étudiants par cours** (moyenne, médiane, taux de réussite, mentions, étudiants en difficulté).
+- **enrollment-service** (port 8086, `enrollment_db`) : inscription d'un étudiant à un cours, **contrôle atomique de la capacité** (aucune survente, même avec 500 inscriptions simultanées et plusieurs instances), annulation, publication des événements `enrollment.created` / `enrollment.cancelled` sur RabbitMQ (patron Outbox) pour le Course Service et le Notification Service.
+
+| Accès | URL |
+|---|---|
+| Swagger du Course Service | http://localhost:8085/swagger-ui.html |
+| Swagger de l'Enrollment Service | `docker compose port enrollment-service 8086`, puis `/swagger-ui.html` |
+| Via le frontend | http://localhost:3000/api/courses, http://localhost:3000/api/enrollments |
+
 ---
 
 ## Démarrage
@@ -144,6 +157,10 @@ student-service/        microservice Spring Boot
   src/main/java/...     domain, repository, service, web, cmm, portfolio, qrcode, messaging, security, demo
   src/main/resources/   application.yml, profil demo, migrations Flyway (db/migration, db/demo)
   contracts/pacts/      contrat Pact avec l'Auth Service
+course-service/         microservice Cours : catalogue, enseignants, notes, performance par cours
+enrollment-service/     microservice Inscriptions : capacité, annulation, Outbox RabbitMQ
+  contracts/pacts/      contrats Pact avec le Student Service et le Course Service
+auth-service/           microservice d'authentification
 frontend/               interface React (Vite) + Nginx
 config/                 fichier à déposer dans le dépôt du Config Server de l'équipe
 docs/architecture.md    diagrammes (Mermaid) ; docs/diagrammes/ en PNG

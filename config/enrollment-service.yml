@@ -1,0 +1,19 @@
+# A deposer dans le depot Git du Config Server de l'equipe (fichier enrollment-service.yml).
+# Les valeurs communes (JWT, RabbitMQ, Eureka) viennent du fichier application.yml partage.
+server:
+  port: ${SERVER_PORT:8086}
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:enrollment-db}:${DB_PORT:5432}/${DB_NAME:enrollment_db}
+    username: ${DB_USER:campus}
+    password: ${DB_PASSWORD:campus}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:30}
+
+# Avec Eureka : noms logiques resolus par Spring Cloud LoadBalancer
+clients:
+  student-service:
+    url: ${STUDENT_SERVICE_URL:http://student-service}
+  course-service:
+    url: ${COURSE_SERVICE_URL:http://course-service}

@@ -1,0 +1,22 @@
+# Service Cours et Service Inscriptions (en integration : la Gateway de l'equipe pour les deux).
+# Inclus dans le bloc server de nginx.conf.template ; installe uniquement par frontend/Dockerfile.
+set $course_api_upstream ${COURSE_API_UPSTREAM};
+set $enrollment_api_upstream ${ENROLLMENT_API_UPSTREAM};
+
+location ^~ /api/courses {
+    proxy_pass $course_api_upstream$request_uri;
+    proxy_set_header Host $proxy_host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 30s;
+}
+
+location ^~ /api/enrollments {
+    proxy_pass $enrollment_api_upstream$request_uri;
+    proxy_set_header Host $proxy_host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 30s;
+    # Plusieurs instances (docker compose --scale) : on tente la suivante si l'une ne repond pas
+    proxy_next_upstream error timeout http_502 http_503;
+}

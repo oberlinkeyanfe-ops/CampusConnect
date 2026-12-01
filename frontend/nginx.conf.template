@@ -27,6 +27,10 @@ server {
         proxy_read_timeout 30s;
     }
 
+    # Routes facultatives d'autres services (ex. Cours et Inscriptions, installees par frontend/Dockerfile).
+    # Aucun fichier present : rien n'est ajoute, la configuration reste valide.
+    include /etc/nginx/conf.d/locations/*.conf;
+
     location /api/ {
         proxy_pass $api_upstream$request_uri;
         proxy_ssl_server_name on;

@@ -1,6 +1,8 @@
-# CampusConnect - Service Etudiant (MVP autonome)
+# CampusConnect - Auth, Student, Course et Enrollment Services (mode developpement)
 #   docker compose up -d --build      puis http://localhost:3000
 # Le profil "demo" fournit des comptes de test tant que l'Auth Service de l'equipe n'est pas branche.
+# Mise a l'echelle du seul service d'inscription en periode de pointe :
+#   docker compose up -d --scale enrollment-service=3
 
 name: campusconnect-etudiant
 
@@ -32,6 +34,40 @@ services:
     volumes: [auth-data:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U campus -d auth_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  course-db:
+    image: postgres:16-alpine
+    container_name: course-db
+    environment:
+      POSTGRES_DB: course_db
+      POSTGRES_USER: campus
+      POSTGRES_PASSWORD: campus
+    ports: ["5435:5432"]
+    volumes: [course-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U campus -d course_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  enrollment-db:
+    image: postgres:16-alpine
+    container_name: enrollment-db
+    # 500 inscriptions simultanees : marge de connexions pour plusieurs instances du service
+    command: ["postgres", "-c", "max_connections=200"]
+    environment:
+      POSTGRES_DB: enrollment_db
+      POSTGRES_USER: campus
+      POSTGRES_PASSWORD: campus
+    ports: ["5436:5432"]
+    volumes: [enrollment-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U campus -d enrollment_db"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -93,6 +129,49 @@ services:
       rabbitmq: { condition: service_healthy }
     restart: unless-stopped
 
+  course-service:
+    build: ./course-service
+    image: campusconnect/course-service:1.0.0
+    environment:
+      SPRING_PROFILES_ACTIVE: ${COURSE_PROFILE-demo}
+      DB_HOST: course-db
+      DB_PORT: 5432
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: campus
+      RABBITMQ_PASSWORD: campus
+      JWT_SECRET: ${JWT_SECRET:-campusconnect-dev-secret-key-change-me-0123456789}
+      CONFIG_ENABLED: ${CONFIG_ENABLED:-false}
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-false}
+    ports: ["8085:8085"]
+    depends_on:
+      course-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    restart: unless-stopped
+
+  enrollment-service:
+    build: ./enrollment-service
+    image: campusconnect/enrollment-service:1.0.0
+    # Pas de container_name ni de port fixe sur l'hote : plusieurs instances possibles,
+    # Nginx (frontend) repartit les requetes entre elles. Acces direct : docker compose port enrollment-service 8086
+    environment:
+      DB_HOST: enrollment-db
+      DB_PORT: 5432
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: campus
+      RABBITMQ_PASSWORD: campus
+      JWT_SECRET: ${JWT_SECRET:-campusconnect-dev-secret-key-change-me-0123456789}
+      STUDENT_SERVICE_URL: http://student-service:8082
+      COURSE_SERVICE_URL: http://course-service:8085
+      CONFIG_ENABLED: ${CONFIG_ENABLED:-false}
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-false}
+    ports: ["8086-8089:8086"]
+    depends_on:
+      enrollment-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      course-service: { condition: service_started }
+      student-service: { condition: service_started }
+    restart: unless-stopped
+
   frontend:
     build: ./frontend
     image: campusconnect/student-frontend:1.0.0
@@ -100,12 +179,18 @@ services:
     environment:
       API_UPSTREAM: ${API_UPSTREAM:-http://student-service:8082}
       AUTH_API_UPSTREAM: ${AUTH_API_UPSTREAM:-http://auth-service:8081}
+      COURSE_API_UPSTREAM: ${COURSE_API_UPSTREAM:-http://course-service:8085}
+      ENROLLMENT_API_UPSTREAM: ${ENROLLMENT_API_UPSTREAM:-http://enrollment-service:8086}
     ports: ["3000:80"]
     depends_on:
       student-service: { condition: service_started }
       auth-service: { condition: service_started }
+      course-service: { condition: service_started }
+      enrollment-service: { condition: service_started }
     restart: unless-stopped
 
 volumes:
   auth-data:
   student-data:
+  course-data:
+  enrollment-data:

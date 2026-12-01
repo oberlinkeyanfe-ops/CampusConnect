@@ -1,0 +1,5 @@
+# Profil de demonstration : catalogue des cours de Genie Logiciel deja affectes a l'enseignant de demo
+# (memes identifiants que les comptes de demonstration du Service Etudiant).
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/demo

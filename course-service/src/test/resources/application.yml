@@ -1,0 +1,43 @@
+spring:
+  application:
+    name: course-service
+  cloud:
+    config:
+      enabled: false
+    discovery:
+      enabled: false
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+eureka:
+  client:
+    enabled: false
+
+management:
+  tracing:
+    enabled: false
+  zipkin:
+    tracing:
+      export:
+        enabled: false
+
+security:
+  jwt:
+    secret: test-secret-key-for-campusconnect-unit-tests-0123456789
+
+course:
+  messaging:
+    queue: course.enrollment-events
+  grading:
+    continuous-weight: 0.3
+    practical-weight: 0.2
+    exam-weight: 0.5
+    pass-mark: 10
+
+messaging:
+  exchange: campus.events
+  routing-keys:
+    enrollment-created: enrollment.created
+    enrollment-cancelled: enrollment.cancelled

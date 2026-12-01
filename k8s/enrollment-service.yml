@@ -1,0 +1,208 @@
+# Service Inscriptions sur Kubernetes (mode production)
+#   kubectl apply -f k8s/student-service.yml   (cree le namespace campusconnect)
+#   kubectl apply -f k8s/enrollment-service.yml
+#
+# Periode d'inscriptions : seul ce service est mis a l'echelle, sans toucher aux autres.
+#   automatique : le HPA ci-dessous passe de 2 a 10 pods (CPU 60 %)
+#   manuel      : kubectl -n campusconnect scale deployment enrollment-service --replicas=8
+#   retour      : kubectl -n campusconnect rollout undo deployment/enrollment-service   (< 1 minute)
+apiVersion: v1
+kind: Secret
+metadata:
+  name: enrollment-secrets
+  namespace: campusconnect
+type: Opaque
+stringData:
+  # A remplacer avant tout deploiement reel (kubectl create secret ... ou Sealed Secrets)
+  JWT_SECRET: campusconnect-prod-secret-key-change-me-0123456789
+  DB_USER: campus
+  DB_PASSWORD: campus
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: enrollment-config
+  namespace: campusconnect
+data:
+  DB_HOST: enrollment-db
+  DB_PORT: "5432"
+  # 10 pods x 15 connexions = 150 < max_connections (200)
+  DB_POOL_SIZE: "15"
+  RABBITMQ_HOST: rabbitmq
+  # Avec Eureka, le RestClient repartit les appels entre les instances des services appeles
+  STUDENT_SERVICE_URL: http://student-service
+  COURSE_SERVICE_URL: http://course-service
+  CONFIG_ENABLED: "true"
+  CONFIG_SERVER_URI: http://config-server:8888
+  EUREKA_ENABLED: "true"
+  EUREKA_URI: http://discovery-server:8761/eureka
+  JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: enrollment-db
+  namespace: campusconnect
+spec:
+  clusterIP: None
+  selector: { app: enrollment-db }
+  ports: [{ port: 5432, name: postgres }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: enrollment-db
+  namespace: campusconnect
+spec:
+  serviceName: enrollment-db
+  replicas: 1
+  selector:
+    matchLabels: { app: enrollment-db }
+  template:
+    metadata:
+      labels: { app: enrollment-db }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          args: ["-c", "max_connections=200"]
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_DB, value: enrollment_db }
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: enrollment-secrets, key: DB_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: enrollment-secrets, key: DB_PASSWORD } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "campus", "-d", "enrollment_db"] }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "2", memory: 1Gi }
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 2Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: enrollment-service
+  namespace: campusconnect
+  labels: { app: enrollment-service }
+spec:
+  selector: { app: enrollment-service }
+  ports: [{ port: 8086, targetPort: 8086, name: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: enrollment-service
+  namespace: campusconnect
+  labels: { app: enrollment-service }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels: { app: enrollment-service }
+  template:
+    metadata:
+      labels: { app: enrollment-service }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8086"
+    spec:
+      # Les pods se repartissent sur plusieurs noeuds : la perte d'un noeud ne coupe pas les inscriptions
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: enrollment-service }
+      containers:
+        - name: enrollment-service
+          image: campusconnect/enrollment-service:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8086 }]
+          envFrom:
+            - configMapRef: { name: enrollment-config }
+            - secretRef: { name: enrollment-secrets }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "1", memory: 768Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health, port: 8086 }
+            periodSeconds: 5
+            failureThreshold: 36
+          # Pod bloque : redemarre par le kubelet
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8086 }
+            periodSeconds: 10
+            failureThreshold: 3
+          # Pod pas pret : retire du Service, le trafic part vers les autres replicas
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8086 }
+            periodSeconds: 5
+            failureThreshold: 3
+---
+# Mise a l'echelle horizontale : montee agressive (ouverture des inscriptions), descente prudente
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: enrollment-service
+  namespace: campusconnect
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: enrollment-service }
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 60 }
+    - type: Resource
+      resource:
+        name: memory
+        target: { type: Utilization, averageUtilization: 80 }
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - { type: Percent, value: 100, periodSeconds: 15 }
+        - { type: Pods, value: 4, periodSeconds: 15 }
+      selectPolicy: Max
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies: [{ type: Pods, value: 1, periodSeconds: 60 }]
+---
+# Mise a l'echelle verticale (addon VPA) : recommandations seules pour ne pas contrarier le HPA
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: enrollment-service
+  namespace: campusconnect
+spec:
+  targetRef: { apiVersion: apps/v1, kind: Deployment, name: enrollment-service }
+  updatePolicy: { updateMode: "Off" }
+  resourcePolicy:
+    containerPolicies:
+      - containerName: enrollment-service
+        minAllowed: { cpu: 100m, memory: 384Mi }
+        maxAllowed: { cpu: "2", memory: 2Gi }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: enrollment-service
+  namespace: campusconnect
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: enrollment-service }
