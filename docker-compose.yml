@@ -21,15 +21,54 @@ services:
       retries: 10
     restart: unless-stopped
 
+  auth-db:
+    image: postgres:16-alpine
+    container_name: auth-db
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: campus
+      POSTGRES_PASSWORD: campus
+    ports: ["5434:5432"]
+    volumes: [auth-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U campus -d auth_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
     container_name: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: campus
+      RABBITMQ_DEFAULT_PASS: campus
     ports: ["5672:5672", "15672:15672"]
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
+
+  auth-service:
+    build: ./auth-service
+    image: campusconnect/auth-service:1.0.0
+    environment:
+      DB_HOST: auth-db
+      DB_PORT: 5432
+      DB_NAME: auth_db
+      DB_USER: campus
+      DB_PASSWORD: campus
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: campus
+      RABBITMQ_PASSWORD: campus
+      JWT_SECRET: ${JWT_SECRET:-campusconnect-dev-secret-key-change-me-0123456789}
+    ports: ["8081:8081"]
+    depends_on:
+      auth-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
     restart: unless-stopped
 
   student-service:
@@ -41,6 +80,8 @@ services:
       DB_HOST: student-db
       DB_PORT: 5432
       RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: campus
+      RABBITMQ_PASSWORD: campus
       JWT_SECRET: ${JWT_SECRET:-campusconnect-dev-secret-key-change-me-0123456789}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
       # Integration Spring Cloud (Config Server, Eureka) : passer a true quand l'infrastructure de l'equipe tourne
@@ -58,10 +99,13 @@ services:
     container_name: student-frontend
     environment:
       API_UPSTREAM: ${API_UPSTREAM:-http://student-service:8082}
+      AUTH_API_UPSTREAM: ${AUTH_API_UPSTREAM:-http://auth-service:8081}
     ports: ["3000:80"]
     depends_on:
       student-service: { condition: service_started }
+      auth-service: { condition: service_started }
     restart: unless-stopped
 
 volumes:
+  auth-data:
   student-data:

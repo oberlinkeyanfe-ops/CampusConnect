@@ -59,16 +59,27 @@ export function AuthProvider({ children }) {
     isStaff: session?.role === 'ADMIN' || session?.role === 'LECTURER',
     isAdmin: session?.role === 'ADMIN',
     isStudent: session?.role === 'STUDENT',
-    // Connexion par l'Auth Service de l'equipe (via la Gateway)
+
     login: async (email, password) => {
       const response = await api.post('/auth/login', { email, password }, { auth: false });
       return open(response.accessToken);
     },
-    // Connexion de demonstration fournie par le Service Etudiant (profil demo)
+
+    register: async (firstName, lastName, email, password) => {
+      const response = await api.post('/auth/register', {
+        firstName,
+        lastName,
+        email,
+        password
+      }, { auth: false });
+      return open(response.accessToken);
+    },
+
     demoLogin: async (userId) => {
       const response = await api.post('/demo/token', { userId }, { auth: false });
       return open(response.accessToken);
     },
+
     logout
   }), [session, expired, open, logout]);
 

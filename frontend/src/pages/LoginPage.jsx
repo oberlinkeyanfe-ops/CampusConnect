@@ -1,26 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { api } from '../api/client.js';
 import { homePath, useAuth } from '../auth/AuthContext.jsx';
 import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
-import { Alert, Avatar, Button, Field } from '../components/ui.jsx';
-import { ROLES } from '../lib/format.js';
+import { Alert, Button, Field } from '../components/ui.jsx';
 
 export default function LoginPage() {
-  const { session, expired, login, demoLogin } = useAuth();
+  const { session, expired, login, register } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+
+  const [mode, setMode] = useState('login');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [accounts, setAccounts] = useState([]);
-  const [pending, setPending] = useState(null);
-
-  useEffect(() => {
-    api.get('/demo/accounts', { auth: false }).then(setAccounts).catch(() => setAccounts([]));
-  }, []);
 
   if (session) return <Navigate to={homePath(session.role)} replace />;
 
@@ -30,25 +26,26 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    try {
-      go(await login(email.trim(), password));
-    } catch (err) {
-      if (err.status === 401) setError('Adresse email ou mot de passe incorrect.');
-      else if ([0, 404, 502, 503, 504].includes(err.status)) {
-        setError("Le service d'authentification n'est pas encore joignable. Utilisez l'accès de démonstration en attendant son intégration.");
-      } else setError(err.message);
-      setLoading(false);
-    }
-  };
 
-  const chooseDemo = async (account) => {
-    setPending(account.userId);
-    setError(null);
     try {
-      go(await demoLogin(account.userId));
+      const result = mode === 'login'
+        ? await login(email.trim(), password)
+        : await register(firstName.trim(), lastName.trim(), email.trim(), password);
+
+      go(result);
     } catch (err) {
-      setError(err.message);
-      setPending(null);
+      if (err.status === 401) {
+        setError('Adresse email ou mot de passe incorrect.');
+      } else if (err.status === 409) {
+        setError('Cette adresse email est déjà utilisée.');
+      } else if (err.status === 400) {
+        setError(err.message || 'Vérifiez les informations saisies.');
+      } else if ([0, 404, 502, 503, 504].includes(err.status)) {
+        setError("Le service est momentanément indisponible. Réessayez.");
+      } else {
+        setError(err.message || 'Une erreur est survenue.');
+      }
+      setLoading(false);
     }
   };
 
@@ -70,43 +67,63 @@ export default function LoginPage() {
 
       <section className="login__panel">
         <div className="login__card">
-          <h2>Connexion</h2>
-          <p className="muted">Accédez à votre espace avec votre compte universitaire.</p>
+          <h2>{mode === 'login' ? 'Connexion' : 'Créer un compte'}</h2>
+          <p className="muted">
+            {mode === 'login'
+              ? 'Accédez à votre espace avec votre compte universitaire.'
+              : 'Inscrivez-vous pour accéder à CampusConnect.'}
+          </p>
+
           {expired && <Alert tone="warning">Votre session a expiré. Reconnectez-vous.</Alert>}
           {error && <Alert>{error}</Alert>}
 
           <form onSubmit={submit} className="stack">
+            {mode === 'register' && (
+              <>
+                <Field label="Prénom">
+                  <input autoComplete="given-name" required value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                </Field>
+                <Field label="Nom">
+                  <input autoComplete="family-name" required value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                </Field>
+              </>
+            )}
+
             <Field label="Adresse email">
               <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
             </Field>
+
             <Field label="Mot de passe">
-              <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+              <input
+                type="password"
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                minLength={mode === 'register' ? 8 : undefined}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              {mode === 'register' && <small>8 caractères minimum.</small>}
             </Field>
-            <Button type="submit" loading={loading} className="btn--block">Se connecter</Button>
+
+            <Button type="submit" loading={loading} className="btn--block">
+              {mode === 'login' ? 'Se connecter' : 'Créer mon compte'}
+            </Button>
           </form>
 
-          {accounts.length > 0 && (
-            <div className="demo">
-              <div className="demo__title">
-                <span>Accès de démonstration</span>
-                <small>en attendant l'Auth Service</small>
-              </div>
-              <ul className="demo__list">
-                {accounts.map((a) => (
-                  <li key={a.userId}>
-                    <button className="demo__account" onClick={() => chooseDemo(a)} disabled={pending !== null}>
-                      <Avatar text={a.displayName.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()} size={34} />
-                      <span className="demo__who">
-                        <strong>{a.displayName}</strong>
-                        <span>{ROLES[a.role]} · {a.detail}</span>
-                      </span>
-                      {pending === a.userId ? <span className="spinner spinner--sm" /> : <Icon name="next" />}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <div style={{ textAlign: 'center', marginTop: 20 }}>
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={() => {
+                setMode(mode === 'login' ? 'register' : 'login');
+                setError(null);
+              }}
+            >
+              {mode === 'login'
+                ? 'Pas de compte ? Créer un compte'
+                : 'Déjà un compte ? Se connecter'}
+            </button>
+          </div>
         </div>
       </section>
     </div>

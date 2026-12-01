@@ -5,3 +5,7 @@ dist/
 .idea/
 .vscode/
 tests/load/reports/run-*/
+
+# Build local Docker
+student-service/docker-build/
+auth-service/target/
