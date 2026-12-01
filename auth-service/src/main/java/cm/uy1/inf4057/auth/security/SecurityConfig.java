@@ -36,10 +36,16 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
+                    "/error",
                     "/api/auth/register",
                     "/api/auth/login",
+                    "/api/auth/passkey/register/options",
+                    "/api/auth/passkey/register/verify",
+                    "/api/auth/passkey/login/options",
+                    "/api/auth/passkey/login/verify",
                     "/actuator/health",
-                    "/actuator/health/**"
+                    "/actuator/health/**",
+                    "/actuator/prometheus"
                 ).permitAll()
                 .anyRequest().authenticated()
             )

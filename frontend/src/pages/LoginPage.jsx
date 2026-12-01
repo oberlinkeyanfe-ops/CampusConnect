@@ -6,7 +6,7 @@ import Logo from '../components/Logo.jsx';
 import { Alert, Button, Field } from '../components/ui.jsx';
 
 export default function LoginPage() {
-  const { session, expired, login, register } = useAuth();
+  const { session, expired, login, register, enrollPasskey, loginWithPasskey, passkeySupported } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -15,10 +15,12 @@ export default function LoginPage() {
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [registrationOffer, setRegistrationOffer] = useState(false);
 
-  if (session) return <Navigate to={homePath(session.role)} replace />;
+  if (session && !registrationOffer) return <Navigate to={homePath(session.role)} replace />;
 
   const go = (s) => navigate(location.state?.from || homePath(s.role), { replace: true });
 
@@ -32,7 +34,12 @@ export default function LoginPage() {
         ? await login(email.trim(), password)
         : await register(firstName.trim(), lastName.trim(), email.trim(), password);
 
-      go(result);
+      if (mode === 'register') {
+        setRegistrationOffer(true);
+      } else {
+        go(result);
+      }
+      setLoading(false);
     } catch (err) {
       if (err.status === 401) {
         setError('Adresse email ou mot de passe incorrect.');
@@ -77,7 +84,7 @@ export default function LoginPage() {
           {expired && <Alert tone="warning">Votre session a expiré. Reconnectez-vous.</Alert>}
           {error && <Alert>{error}</Alert>}
 
-          <form onSubmit={submit} className="stack">
+          <form onSubmit={submit} className="stack" style={{ display: registrationOffer ? "none" : undefined }}>
             {mode === 'register' && (
               <>
                 <Field label="Prénom">
@@ -94,14 +101,25 @@ export default function LoginPage() {
             </Field>
 
             <Field label="Mot de passe">
-              <input
-                type="password"
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                minLength={mode === 'register' ? 8 : undefined}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
+              <div className="password-field">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  minLength={mode === 'register' ? 8 : undefined}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="password-toggle"
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                  aria-pressed={showPassword}
+                >
+                  <Icon name={showPassword ? 'eyeOff' : 'eye'} size={19} />
+                </button>
+              </div>
               {mode === 'register' && <small>8 caractères minimum.</small>}
             </Field>
 
@@ -110,7 +128,84 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <div style={{ textAlign: 'center', marginTop: 20 }}>
+          {mode === 'login' && !registrationOffer && (
+            <button
+              type="button"
+              className="btn btn--block"
+              style={{ marginTop: 12 }}
+              disabled={loading || !passkeySupported || !email.trim()}
+              onClick={async () => {
+                setLoading(true);
+                setError(null);
+                try {
+                  const result = await loginWithPasskey(email.trim());
+                  go(result);
+                } catch (err) {
+                  setError(
+                    err.name === 'NotAllowedError'
+                      ? "Authentification annulée ou expirée."
+                      : err.message || "Échec de la connexion par passkey."
+                  );
+                  setLoading(false);
+                }
+              }}
+            >
+              <Icon name="fingerprint" /> Se connecter avec une passkey
+            </button>
+          )}
+
+          {registrationOffer && (
+            <div className="stack" style={{ marginTop: 20 }}>
+              <h3>Votre compte est créé !</h3>
+              <p className="muted">
+                Voulez-vous activer la connexion biométrique sur cet appareil ?
+                Vous pourrez ensuite utiliser votre empreinte ou la reconnaissance faciale
+                si votre appareil les prend en charge.
+              </p>
+              {passkeySupported ? (
+                <Button
+                  type="button"
+                  className="btn--block"
+                  loading={loading}
+                  onClick={async () => {
+                    setLoading(true);
+                    setError(null);
+                    try {
+                      await enrollPasskey();
+                      go(session);
+                    } catch (err) {
+                      setError(
+                        err.name === 'NotAllowedError'
+                          ? "Configuration annulée. Vous pouvez continuer sans passkey."
+                          : err.message || "Impossible d'activer la passkey."
+                      );
+                      setLoading(false);
+                    }
+                  }}
+                >
+                  <Icon name="fingerprint" /> Activer la biométrie
+                </Button>
+              ) : (
+                <Alert tone="warning">
+                  Cet appareil ou ce navigateur ne prend pas en charge les passkeys.
+                </Alert>
+              )}
+              <Button
+                type="button"
+                className="btn--block"
+                disabled={loading}
+                onClick={() => go(session)}
+              >
+                Plus tard, continuer sans biométrie
+              </Button>
+              <small className="muted">
+                La biométrie est vérifiée par votre appareil. CampusConnect ne reçoit
+                ni votre empreinte ni votre visage.
+              </small>
+            </div>
+          )}
+
+          <div style={{ textAlign: "center", marginTop: 20, display: registrationOffer ? "none" : undefined }}>
             <button
               type="button"
               className="btn btn--ghost"

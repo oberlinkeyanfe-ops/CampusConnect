@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, setUnauthorizedHandler, tokenStore } from '../api/client.js';
+import { create, get, supported } from '@github/webauthn-json/browser-ponyfill';
 
 const AuthContext = createContext(null);
 
@@ -74,6 +75,62 @@ export function AuthProvider({ children }) {
       }, { auth: false });
       return open(response.accessToken);
     },
+
+    registerWithPasskey: async (firstName, lastName, email, password) => {
+      if (!supported()) throw new Error('Votre navigateur ne prend pas en charge les passkeys.');
+
+      const options = await api.post('/auth/passkey/register/options', {
+        firstName, lastName, email, password
+      }, { auth: false });
+
+      const credential = await create(JSON.parse(options.options));
+
+      const response = await api.post('/auth/passkey/register/verify', {
+        challengeId: options.challengeId,
+        credential
+      }, { auth: false });
+
+      return open(response.accessToken);
+    },
+
+    enrollPasskey: async () => {
+      if (!supported()) {
+        throw new Error('Votre navigateur ne prend pas en charge les passkeys.');
+      }
+
+      const options = await api.post('/auth/passkey/enroll/options', {});
+      const credential = await create(JSON.parse(options.options));
+
+      const response = await api.post('/auth/passkey/enroll/verify', {
+        challengeId: options.challengeId,
+        credential
+      });
+
+      if (!response?.success) {
+        throw new Error("L'enregistrement de la passkey n'a pas été confirmé.");
+      }
+
+      return true;
+    },
+
+    loginWithPasskey: async (email) => {
+      if (!supported()) throw new Error('Votre navigateur ne prend pas en charge les passkeys.');
+
+      const options = await api.post('/auth/passkey/login/options', {
+        email
+      }, { auth: false });
+
+      const credential = await get(JSON.parse(options.options));
+
+      const response = await api.post('/auth/passkey/login/verify', {
+        challengeId: options.challengeId,
+        credential
+      }, { auth: false });
+
+      return open(response.accessToken);
+    },
+
+    passkeySupported: supported(),
 
     demoLogin: async (userId) => {
       const response = await api.post('/demo/token', { userId }, { auth: false });

@@ -47,7 +47,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
   endpoint:
     health:
       probes:
@@ -56,3 +56,10 @@ management:
 logging:
   level:
     cm.uy1.inf4057.auth: INFO
+
+
+webauthn:
+  rp-id: ${WEBAUTHN_RP_ID:localhost}
+  rp-name: ${WEBAUTHN_RP_NAME:CampusConnect}
+  origin: ${WEBAUTHN_ORIGIN:http://localhost:3000}
+  challenge-ttl-seconds: ${WEBAUTHN_CHALLENGE_TTL_SECONDS:300}

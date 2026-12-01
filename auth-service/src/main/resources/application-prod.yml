@@ -1,0 +1,29 @@
+spring:
+  datasource:
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+
+  rabbitmq:
+    username: ${RABBITMQ_USER}
+    password: ${RABBITMQ_PASSWORD}
+
+security:
+  jwt:
+    secret: ${JWT_SECRET}
+
+webauthn:
+  rp-id: ${WEBAUTHN_RP_ID}
+  rp-name: ${WEBAUTHN_RP_NAME:CampusConnect}
+  origin: ${WEBAUTHN_ORIGIN}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+server:
+  forward-headers-strategy: framework
