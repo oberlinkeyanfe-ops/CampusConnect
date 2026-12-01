@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, setUnauthorizedHandler, tokenStore } from '../api/client.js';
-import { create, get, supported } from '@github/webauthn-json/browser-ponyfill';
+import { create, get, supported } from '@github/webauthn-json';
 
 const AuthContext = createContext(null);
 
@@ -83,7 +83,16 @@ export function AuthProvider({ children }) {
         firstName, lastName, email, password
       }, { auth: false });
 
-      const credential = await create(JSON.parse(options.options));
+      const parsedOptions =
+        typeof options.options === 'string'
+          ? JSON.parse(options.options)
+          : options.options;
+
+      const publicKeyOptions = parsedOptions.publicKey
+        ? parsedOptions
+        : { publicKey: parsedOptions };
+
+      const credential = await create(publicKeyOptions);
 
       const response = await api.post('/auth/passkey/register/verify', {
         challengeId: options.challengeId,
@@ -99,7 +108,16 @@ export function AuthProvider({ children }) {
       }
 
       const options = await api.post('/auth/passkey/enroll/options', {});
-      const credential = await create(JSON.parse(options.options));
+      const parsedOptions =
+        typeof options.options === 'string'
+          ? JSON.parse(options.options)
+          : options.options;
+
+      const publicKeyOptions = parsedOptions.publicKey
+        ? parsedOptions
+        : { publicKey: parsedOptions };
+
+      const credential = await create(publicKeyOptions);
 
       const response = await api.post('/auth/passkey/enroll/verify', {
         challengeId: options.challengeId,
@@ -120,7 +138,16 @@ export function AuthProvider({ children }) {
         email
       }, { auth: false });
 
-      const credential = await get(JSON.parse(options.options));
+      const parsedOptions =
+        typeof options.options === 'string'
+          ? JSON.parse(options.options)
+          : options.options;
+
+      const publicKeyOptions = parsedOptions.publicKey
+        ? parsedOptions
+        : { publicKey: parsedOptions };
+
+      const credential = await get(publicKeyOptions);
 
       const response = await api.post('/auth/passkey/login/verify', {
         challengeId: options.challengeId,

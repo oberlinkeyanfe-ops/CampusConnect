@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
+import { useAuth } from '../auth/AuthContext.jsx';
+import Icon from '../components/Icon.jsx';
 import Hero from '../components/Hero.jsx';
 import { MaturityBadge } from '../components/Maturity.jsx';
 import { Presentation, Timeline } from '../components/Portfolio.jsx';
@@ -63,6 +65,7 @@ export default function StudentHomePage() {
             )}
             <Link to="/ma-maturite" className="section__more">Voir le détail de ma maturité</Link>
           </section>
+          <PasskeySettings />
           <Coordinates student={student} onSaved={setStudent} />
         </aside>
       </div>
@@ -129,6 +132,95 @@ function Coordinates({ student, onSaved }) {
         </form>
       )}
       <p className="small muted note">Votre nom, votre filière et votre niveau sont gérés par la scolarité.</p>
+    </section>
+  );
+}
+
+
+function PasskeySettings() {
+  const { enrollPasskey, passkeySupported } = useAuth();
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState('');
+
+  const activate = async () => {
+    setLoading(true);
+    setError('');
+    setSuccess(false);
+
+    try {
+      await enrollPasskey();
+      setSuccess(true);
+    } catch (err) {
+      setError(
+        err.name === 'NotAllowedError'
+          ? "Configuration annulée ou expirée. Vous pouvez réessayer."
+          : err.message || "Impossible d'enregistrer votre passkey."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <section className="panel panel--soft">
+      <div className="panel__title">
+        <h3>Sécurité de mon compte</h3>
+        <Icon name="shield" size={22} />
+      </div>
+
+      <p className="small muted">
+        Renforcez la sécurité de votre compte avec une passkey.
+        Utilisez votre empreinte digitale, votre visage ou le
+        verrouillage de votre appareil selon ses capacités.
+      </p>
+
+      {!passkeySupported ? (
+        <Alert tone="warning">
+          Votre navigateur ou cet appareil ne prend pas en charge
+          les passkeys. Essayez avec un navigateur compatible et une
+          connexion sécurisée.
+        </Alert>
+      ) : (
+        <div className="stack">
+          <Button
+            type="button"
+            className="btn--block"
+            loading={loading}
+            disabled={loading}
+            onClick={activate}
+          >
+            <Icon name="fingerprint" size={19} />
+            {loading ? "Configuration en cours..." : "Ajouter une empreinte"}
+          </Button>
+
+          <Button
+            type="button"
+            variant="secondary"
+            className="btn--block"
+            loading={loading}
+            disabled={loading}
+            onClick={activate}
+          >
+            <Icon name="scanFace" size={19} />
+            {loading ? "Configuration en cours..." : "Ajouter la reconnaissance faciale"}
+          </Button>
+
+          {success && (
+            <p className="small" role="status" style={{ color: 'var(--success, #16803c)' }}>
+              <Icon name="check-circle" size={16} />
+              Votre passkey a été enregistrée avec succès !
+            </p>
+          )}
+
+          {error && <Alert tone="warning">{error}</Alert>}
+        </div>
+      )}
+
+      <p className="small muted note">
+        Votre empreinte ou votre visage restent sur votre appareil.
+        CampusConnect ne reçoit pas vos données biométriques.
+      </p>
     </section>
   );
 }

@@ -5,6 +5,61 @@ import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
 import { Alert, Button, Field } from '../components/ui.jsx';
 
+
+function getAuthErrorMessage(err, action) {
+  if (err?.name === 'NotAllowedError') {
+    return action === 'enroll'
+      ? "Activation annulée ou expirée. Tu peux continuer sans passkey."
+      : "Authentification annulée ou expirée. Réessaie.";
+  }
+
+  if (err?.name === 'SecurityError') {
+    return "La configuration de sécurité de cet appareil ou de ce site empêche cette passkey.";
+  }
+
+  if (err?.name === 'NotSupportedError') {
+    return "Cet appareil ou navigateur ne prend pas en charge cette méthode.";
+  }
+
+  if (err?.name === 'InvalidStateError') {
+    return "Cette passkey est peut-être déjà enregistrée sur cet appareil.";
+  }
+
+  if (err?.status === 0) {
+    return "Impossible de joindre CampusConnect. Vérifie ta connexion Internet.";
+  }
+
+  if (action === 'passkey-login' && err?.status === 401) {
+    return "Aucune passkey valide n'est disponible pour ce compte. Connecte-toi avec ton mot de passe.";
+  }
+
+  if (action === 'password-login' && err?.status === 401) {
+    return "Adresse email ou mot de passe incorrect.";
+  }
+
+  if (action === 'register' && err?.status === 409) {
+    return "Cette adresse email est déjà utilisée. Connecte-toi ou utilise une autre adresse.";
+  }
+
+  if (err?.status === 400) {
+    return err.message || "Les informations saisies sont invalides. Vérifie les champs.";
+  }
+
+  if (err?.status === 403) {
+    return "Accès refusé. Vérifie ton compte ou reconnecte-toi.";
+  }
+
+  if (err?.status === 404) {
+    return "Le service demandé est introuvable. Contacte l'administrateur si le problème persiste.";
+  }
+
+  if (err?.status >= 500) {
+    return "Le serveur rencontre un problème. Réessaie dans quelques instants.";
+  }
+
+  return err?.message || "Une erreur inattendue est survenue. Réessaie.";
+}
+
 export default function LoginPage() {
   const { session, expired, login, register, enrollPasskey, loginWithPasskey, passkeySupported } = useAuth();
   const navigate = useNavigate();
@@ -41,17 +96,10 @@ export default function LoginPage() {
       }
       setLoading(false);
     } catch (err) {
-      if (err.status === 401) {
-        setError('Adresse email ou mot de passe incorrect.');
-      } else if (err.status === 409) {
-        setError('Cette adresse email est déjà utilisée.');
-      } else if (err.status === 400) {
-        setError(err.message || 'Vérifiez les informations saisies.');
-      } else if ([0, 404, 502, 503, 504].includes(err.status)) {
-        setError("Le service est momentanément indisponible. Réessayez.");
-      } else {
-        setError(err.message || 'Une erreur est survenue.');
-      }
+      setError(getAuthErrorMessage(
+        err,
+        mode === 'login' ? 'password-login' : 'register'
+      ));
       setLoading(false);
     }
   };
@@ -82,7 +130,7 @@ export default function LoginPage() {
           </p>
 
           {expired && <Alert tone="warning">Votre session a expiré. Reconnectez-vous.</Alert>}
-          {error && <Alert>{error}</Alert>}
+          {error && <Alert title="Problème détecté">{error}</Alert>}
 
           <form onSubmit={submit} className="stack" style={{ display: registrationOffer ? "none" : undefined }}>
             {mode === 'register' && (
@@ -141,11 +189,7 @@ export default function LoginPage() {
                   const result = await loginWithPasskey(email.trim());
                   go(result);
                 } catch (err) {
-                  setError(
-                    err.name === 'NotAllowedError'
-                      ? "Authentification annulée ou expirée."
-                      : err.message || "Échec de la connexion par passkey."
-                  );
+                  setError(getAuthErrorMessage(err, 'passkey-login'));
                   setLoading(false);
                 }
               }}
@@ -174,11 +218,7 @@ export default function LoginPage() {
                       await enrollPasskey();
                       go(session);
                     } catch (err) {
-                      setError(
-                        err.name === 'NotAllowedError'
-                          ? "Configuration annulée. Vous pouvez continuer sans passkey."
-                          : err.message || "Impossible d'activer la passkey."
-                      );
+                      setError(getAuthErrorMessage(err, 'enroll'));
                       setLoading(false);
                     }
                   }}
