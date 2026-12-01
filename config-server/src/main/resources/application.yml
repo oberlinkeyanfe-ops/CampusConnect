@@ -1,0 +1,40 @@
+server:
+  port: ${SERVER_PORT:8888}
+
+spring:
+  application:
+    name: config-server
+  profiles:
+    # "native" : les fichiers sont lus dans l'image (dossier config/ du depot).
+    # Pour servir depuis un depot Git, mettre SPRING_PROFILES_ACTIVE=git et renseigner CONFIG_GIT_URI.
+    active: ${SPRING_PROFILES_ACTIVE:native}
+  cloud:
+    config:
+      server:
+        native:
+          search-locations: ${CONFIG_SEARCH_LOCATIONS:classpath:/config-repo}
+        git:
+          uri: ${CONFIG_GIT_URI:https://github.com/oberlinkeyanfe-ops/CampusConnect}
+          search-paths: config
+          default-label: ${CONFIG_GIT_BRANCH:main}
+          clone-on-start: true
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:false}
+    register-with-eureka: ${EUREKA_ENABLED:false}
+    fetch-registry: ${EUREKA_ENABLED:false}
+    service-url:
+      defaultZone: ${EUREKA_URI:http://discovery-server:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true

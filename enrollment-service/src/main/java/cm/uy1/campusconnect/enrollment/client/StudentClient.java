@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -18,6 +19,8 @@ public class StudentClient {
 
     private final RestClient restClient;
 
+    // Constructeur utilise par Spring ; l'autre sert aux tests unitaires.
+    @Autowired
     public StudentClient(ObjectProvider<RestClient.Builder> builders, ClientsProperties properties) {
         this(builders.getObject(), properties);
     }

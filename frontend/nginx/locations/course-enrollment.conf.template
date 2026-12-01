@@ -5,6 +5,8 @@ set $enrollment_api_upstream ${ENROLLMENT_API_UPSTREAM};
 
 location ^~ /api/courses {
     proxy_pass $course_api_upstream$request_uri;
+    proxy_ssl_server_name on;
+    proxy_ssl_name $proxy_host;
     proxy_set_header Host $proxy_host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
@@ -13,6 +15,8 @@ location ^~ /api/courses {
 
 location ^~ /api/enrollments {
     proxy_pass $enrollment_api_upstream$request_uri;
+    proxy_ssl_server_name on;
+    proxy_ssl_name $proxy_host;
     proxy_set_header Host $proxy_host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;

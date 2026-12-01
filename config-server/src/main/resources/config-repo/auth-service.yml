@@ -1,0 +1,18 @@
+# Configuration du Service Authentification servie par le Config Server.
+server:
+  port: ${SERVER_PORT:8081}
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:auth-db}:${DB_PORT:5432}/${DB_NAME:auth_db}${DB_OPTIONS:}
+    username: ${DB_USER:campus}
+    password: ${DB_PASSWORD:campus}
+
+security:
+  jwt:
+    expiration-ms: ${JWT_EXPIRATION_MS:28800000}
+
+webauthn:
+  rp-id: ${WEBAUTHN_RP_ID:localhost}
+  rp-name: ${WEBAUTHN_RP_NAME:CampusConnect}
+  origin: ${WEBAUTHN_ORIGIN:http://localhost:3000}

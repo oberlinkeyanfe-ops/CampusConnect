@@ -1,4 +1,5 @@
-# CampusConnect - Auth, Student, Course et Enrollment Services (mode developpement)
+# CampusConnect - plateforme microservices (mode developpement)
+#   Config Server + Eureka + API Gateway + Auth, Student, Course, Enrollment + frontend
 #   docker compose up -d --build      puis http://localhost:3000
 # Le profil "demo" fournit des comptes de test tant que l'Auth Service de l'equipe n'est pas branche.
 # Mise a l'echelle du seul service d'inscription en periode de pointe :
@@ -73,6 +74,34 @@ services:
       retries: 10
     restart: unless-stopped
 
+  config-server:
+    build: ./config-server
+    image: campusconnect/config-server:1.0.0
+    container_name: config-server
+    environment:
+      EUREKA_ENABLED: "false"
+    ports: ["8888:8888"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8888/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
+  discovery-server:
+    build: ./discovery-server
+    image: campusconnect/discovery-server:1.0.0
+    container_name: discovery-server
+    ports: ["8761:8761"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8761/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
     container_name: rabbitmq
@@ -101,10 +130,16 @@ services:
       RABBITMQ_USER: campus
       RABBITMQ_PASSWORD: campus
       JWT_SECRET: ${JWT_SECRET:-campusconnect-dev-secret-key-change-me-0123456789}
+      CONFIG_ENABLED: ${CONFIG_ENABLED:-true}
+      CONFIG_SERVER_URI: http://config-server:8888
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-true}
+      EUREKA_URI: http://discovery-server:8761/eureka
     ports: ["8081:8081"]
     depends_on:
       auth-db: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+      discovery-server: { condition: service_healthy }
     restart: unless-stopped
 
   student-service:
@@ -121,12 +156,16 @@ services:
       JWT_SECRET: ${JWT_SECRET:-campusconnect-dev-secret-key-change-me-0123456789}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
       # Integration Spring Cloud (Config Server, Eureka) : passer a true quand l'infrastructure de l'equipe tourne
-      CONFIG_ENABLED: ${CONFIG_ENABLED:-false}
-      EUREKA_ENABLED: ${EUREKA_ENABLED:-false}
+      CONFIG_ENABLED: ${CONFIG_ENABLED:-true}
+      CONFIG_SERVER_URI: http://config-server:8888
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-true}
+      EUREKA_URI: http://discovery-server:8761/eureka
     ports: ["8082-8084:8082"]
     depends_on:
       student-db: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+      discovery-server: { condition: service_healthy }
     restart: unless-stopped
 
   course-service:
@@ -140,12 +179,16 @@ services:
       RABBITMQ_USER: campus
       RABBITMQ_PASSWORD: campus
       JWT_SECRET: ${JWT_SECRET:-campusconnect-dev-secret-key-change-me-0123456789}
-      CONFIG_ENABLED: ${CONFIG_ENABLED:-false}
-      EUREKA_ENABLED: ${EUREKA_ENABLED:-false}
+      CONFIG_ENABLED: ${CONFIG_ENABLED:-true}
+      CONFIG_SERVER_URI: http://config-server:8888
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-true}
+      EUREKA_URI: http://discovery-server:8761/eureka
     ports: ["8085:8085"]
     depends_on:
       course-db: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+      discovery-server: { condition: service_healthy }
     restart: unless-stopped
 
   enrollment-service:
@@ -162,14 +205,39 @@ services:
       JWT_SECRET: ${JWT_SECRET:-campusconnect-dev-secret-key-change-me-0123456789}
       STUDENT_SERVICE_URL: http://student-service:8082
       COURSE_SERVICE_URL: http://course-service:8085
-      CONFIG_ENABLED: ${CONFIG_ENABLED:-false}
-      EUREKA_ENABLED: ${EUREKA_ENABLED:-false}
+      CONFIG_ENABLED: ${CONFIG_ENABLED:-true}
+      CONFIG_SERVER_URI: http://config-server:8888
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-true}
+      EUREKA_URI: http://discovery-server:8761/eureka
     ports: ["8086-8089:8086"]
     depends_on:
       enrollment-db: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+      discovery-server: { condition: service_healthy }
       course-service: { condition: service_started }
       student-service: { condition: service_started }
+    restart: unless-stopped
+
+  api-gateway:
+    build: ./api-gateway
+    image: campusconnect/api-gateway:1.0.0
+    container_name: api-gateway
+    # Point d'entree unique : le frontend n'appelle plus aucun service directement.
+    environment:
+      CONFIG_ENABLED: ${CONFIG_ENABLED:-true}
+      CONFIG_SERVER_URI: http://config-server:8888
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-true}
+      EUREKA_URI: http://discovery-server:8761/eureka
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+    ports: ["8080:8080"]
+    depends_on:
+      discovery-server: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+      auth-service: { condition: service_started }
+      student-service: { condition: service_started }
+      course-service: { condition: service_started }
+      enrollment-service: { condition: service_started }
     restart: unless-stopped
 
   frontend:
@@ -177,16 +245,13 @@ services:
     image: campusconnect/student-frontend:1.0.0
     container_name: student-frontend
     environment:
-      API_UPSTREAM: ${API_UPSTREAM:-http://student-service:8082}
-      AUTH_API_UPSTREAM: ${AUTH_API_UPSTREAM:-http://auth-service:8081}
-      COURSE_API_UPSTREAM: ${COURSE_API_UPSTREAM:-http://course-service:8085}
-      ENROLLMENT_API_UPSTREAM: ${ENROLLMENT_API_UPSTREAM:-http://enrollment-service:8086}
+      API_UPSTREAM: ${API_UPSTREAM:-http://api-gateway:8080}
+      AUTH_API_UPSTREAM: ${AUTH_API_UPSTREAM:-http://api-gateway:8080}
+      COURSE_API_UPSTREAM: ${COURSE_API_UPSTREAM:-http://api-gateway:8080}
+      ENROLLMENT_API_UPSTREAM: ${ENROLLMENT_API_UPSTREAM:-http://api-gateway:8080}
     ports: ["3000:80"]
     depends_on:
-      student-service: { condition: service_started }
-      auth-service: { condition: service_started }
-      course-service: { condition: service_started }
-      enrollment-service: { condition: service_started }
+      api-gateway: { condition: service_started }
     restart: unless-stopped
 
 volumes:

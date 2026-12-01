@@ -1,6 +1,8 @@
-# CampusConnect – Service Étudiant
+# CampusConnect – plateforme universitaire en microservices
 
-Microservice **Student Service** du projet CampusConnect (INF4057), livré en MVP autonome avec son interface web.
+Projet **INF4057** (Génie logiciel, Master 1, Université de Yaoundé I).
+La plateforme est composée des briques Spring Cloud (Config Server, Eureka, API Gateway) et des microservices métier,
+chacun avec sa base de données, son conteneur et ses tests.
 
 - **Backend** : Java 17, Spring Boot 3.3, PostgreSQL, Flyway, RabbitMQ, Spring Security (JWT), client Spring Cloud (Config, Eureka).
 - **Frontend** : React 18 + Vite, servi par Nginx.
@@ -34,9 +36,25 @@ docker compose up -d --build
 | Accès | URL |
 |---|---|
 | Application | http://localhost:3000 |
-| API du service | http://localhost:8082 |
-| Documentation de l'API (Swagger) | http://localhost:8082/swagger-ui.html |
-| Santé | http://localhost:8082/actuator/health |
+| API Gateway (point d'entrée unique) | http://localhost:8080 |
+| Registre Eureka | http://localhost:8761 |
+| Config Server | http://localhost:8888/student-service/default |
+| Swagger du Service Étudiant | http://localhost:8082/swagger-ui.html |
+| Swagger du Service Cours | http://localhost:8085/swagger-ui.html |
+| Console RabbitMQ | http://localhost:15672 (campus / campus) |
+
+Le frontend n'appelle plus aucun service directement : tout `/api/**` passe par l'API Gateway,
+qui résout les instances via Eureka (`lb://STUDENT-SERVICE`) et ouvre un disjoncteur si un service ne répond pas.
+
+### Ports des services
+
+| Service | Port | Service | Port |
+|---|---|---|---|
+| config-server | 8888 | course-service | 8085 |
+| discovery-server (Eureka) | 8761 | enrollment-service | 8086 |
+| api-gateway | 8080 | notification-service | 8089 |
+| auth-service | 8081 | payment-service | 8090 |
+| student-service | 8082 | frontend | 3000 |
 
 Tant que l'Auth Service n'est pas intégré, l'écran de connexion propose un **accès de démonstration** :
 un administrateur (scolarité), un enseignant et huit étudiants. Ce mode correspond au profil Spring `demo`, actif par défaut dans `docker-compose.yml`.
@@ -160,20 +178,24 @@ student-service/        microservice Spring Boot
 course-service/         microservice Cours : catalogue, enseignants, notes, performance par cours
 enrollment-service/     microservice Inscriptions : capacité, annulation, Outbox RabbitMQ
   contracts/pacts/      contrats Pact avec le Student Service et le Course Service
-auth-service/           microservice d'authentification
+auth-service/           microservice d'authentification (JWT HS256, WebAuthn)
+config-server/          Spring Cloud Config Server (sert les fichiers de config/)
+discovery-server/       registre Eureka
+api-gateway/            Spring Cloud Gateway : routes, CORS, disjoncteurs Resilience4j
 frontend/               interface React (Vite) + Nginx
-config/                 fichier à déposer dans le dépôt du Config Server de l'équipe
+config/                 configuration centralisée servie par le Config Server
 docs/architecture.md    diagrammes (Mermaid) ; docs/diagrammes/ en PNG
 docs/integration.md     contrat d'intégration avec les autres services
-k8s/                    déploiement Kubernetes (HPA, VPA, sondes)
+k8s/                    déploiement Kubernetes (HPA, VPA, sondes) ; platform.yml pour Config/Eureka/Gateway
 tests/                  Postman (bout en bout), JMeter et hey (charge)
-docker-compose.yml      PostgreSQL, RabbitMQ, service, frontend
+docs/deploiement.md     mise en ligne : GitHub, Render et Neon
+docker-compose.yml      bases PostgreSQL, RabbitMQ, briques Spring Cloud, microservices, frontend
 ```
 
 ## Développement sans Docker
 
 ```bash
-docker compose up -d student-db rabbitmq
+docker compose up -d student-db rabbitmq config-server discovery-server
 cd student-service && mvn spring-boot:run -Dspring-boot.run.profiles=demo
 cd frontend && npm install && npm run dev        # http://localhost:3000
 ```

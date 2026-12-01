@@ -3,6 +3,7 @@ package cm.uy1.campusconnect.course.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import cm.uy1.campusconnect.course.config.CourseProperties;
@@ -22,6 +23,8 @@ public class GradingPolicy {
     private final BigDecimal examWeight;
     private final BigDecimal passMark;
 
+    // Constructeur utilise par Spring ; l'autre sert aux tests unitaires.
+    @Autowired
     public GradingPolicy(CourseProperties properties) {
         this(properties.grading());
     }

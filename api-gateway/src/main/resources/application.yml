@@ -1,0 +1,100 @@
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: api-gateway
+  config:
+    import: optional:configserver:${CONFIG_SERVER_URI:http://localhost:8888}
+  cloud:
+    config:
+      enabled: ${CONFIG_ENABLED:false}
+      fail-fast: false
+    gateway:
+      # Les URI sont des noms logiques Eureka (lb://) ; en deploiement sans Eureka
+      # (Render par exemple), il suffit de passer une URL complete dans la variable.
+      routes:
+        - id: auth-service
+          uri: ${AUTH_URI:lb://AUTH-SERVICE}
+          predicates:
+            - Path=/api/auth/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: authCircuitBreaker
+                fallbackUri: forward:/fallback/auth
+        - id: student-service
+          uri: ${STUDENT_URI:lb://STUDENT-SERVICE}
+          predicates:
+            - Path=/api/students/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: studentCircuitBreaker
+                fallbackUri: forward:/fallback/students
+        - id: student-demo
+          uri: ${STUDENT_URI:lb://STUDENT-SERVICE}
+          predicates:
+            - Path=/api/demo/**
+        - id: course-service
+          uri: ${COURSE_URI:lb://COURSE-SERVICE}
+          predicates:
+            - Path=/api/courses/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: courseCircuitBreaker
+                fallbackUri: forward:/fallback/courses
+        - id: enrollment-service
+          uri: ${ENROLLMENT_URI:lb://ENROLLMENT-SERVICE}
+          predicates:
+            - Path=/api/enrollments/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: enrollmentCircuitBreaker
+                fallbackUri: forward:/fallback/enrollments
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns: ${CORS_ORIGINS:http://localhost:3000}
+            allowedMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+            allowedHeaders: "*"
+            allowCredentials: true
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        slidingWindowSize: 20
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 5
+    instances:
+      authCircuitBreaker: { baseConfig: default }
+      studentCircuitBreaker: { baseConfig: default }
+      courseCircuitBreaker: { baseConfig: default }
+      enrollmentCircuitBreaker: { baseConfig: default }
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: 20s
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URI:http://discovery-server:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics,gateway
+  endpoint:
+    health:
+      probes:
+        enabled: true

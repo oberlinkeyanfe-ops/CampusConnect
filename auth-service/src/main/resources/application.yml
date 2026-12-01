@@ -4,9 +4,15 @@ server:
 spring:
   application:
     name: auth-service
+  config:
+    import: optional:configserver:${CONFIG_SERVER_URI:http://localhost:8888}
+  cloud:
+    config:
+      enabled: ${CONFIG_ENABLED:false}
+      fail-fast: false
 
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5434}/${DB_NAME:auth_db}
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5434}/${DB_NAME:auth_db}${DB_OPTIONS:}
     username: ${DB_USER:campus}
     password: ${DB_PASSWORD:campus}
     driver-class-name: org.postgresql.Driver
@@ -42,6 +48,16 @@ security:
     secret: ${JWT_SECRET:campusconnect-dev-secret-key-change-me-0123456789}
     issuer: campusconnect-auth
     expiration-ms: ${JWT_EXPIRATION_MS:28800000}
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:false}
+    register-with-eureka: ${EUREKA_ENABLED:false}
+    fetch-registry: ${EUREKA_ENABLED:false}
+    service-url:
+      defaultZone: ${EUREKA_URI:http://discovery-server:8761/eureka}
+  instance:
+    prefer-ip-address: true
 
 management:
   endpoints:
