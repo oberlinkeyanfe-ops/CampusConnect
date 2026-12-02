@@ -12,6 +12,7 @@ import cm.uy1.inf4057.auth.web.AuthResponse;
 import com.yubico.webauthn.*;
 import com.yubico.webauthn.data.*;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -26,6 +27,7 @@ import java.security.SecureRandom;
 @Service
 public class PasskeyService {
 
+    private final long challengeTtlSeconds;
     private final RelyingParty relyingParty;
     private final UserRepository users;
     private final PasskeyCredentialRepository credentials;
@@ -43,7 +45,9 @@ public class PasskeyService {
             WebAuthnChallengeService challengeService,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
-            OutboxService outboxService) {
+            OutboxService outboxService,
+            @Value("${webauthn.challenge-ttl-seconds:600}") long challengeTtlSeconds) {
+        this.challengeTtlSeconds = challengeTtlSeconds;
         this.relyingParty = relyingParty;
         this.users = users;
         this.credentials = credentials;
@@ -103,7 +107,7 @@ public class PasskeyService {
                         StartRegistrationOptions.builder()
                                 .user(identity)
                                 .authenticatorSelection(selection)
-                                .timeout(300000L)
+                                .timeout(challengeTtlSeconds * 1000L)
                                 .build());
 
         UUID challengeId = UUID.randomUUID();
@@ -117,7 +121,7 @@ public class PasskeyService {
                 request.lastName(),
                 passwordEncoder.encode(request.password()),
                 userHandle,
-                Instant.now().plusSeconds(300)
+                Instant.now().plusSeconds(challengeTtlSeconds)
         ));
 
         try {
@@ -249,7 +253,7 @@ public class PasskeyService {
                         StartRegistrationOptions.builder()
                                 .user(identity)
                                 .authenticatorSelection(selection)
-                                .timeout(300000L)
+                                .timeout(challengeTtlSeconds * 1000L)
                                 .build());
 
         UUID challengeId = UUID.randomUUID();
@@ -263,7 +267,7 @@ public class PasskeyService {
                 null,
                 null,
                 userHandle,
-                Instant.now().plusSeconds(300)
+                Instant.now().plusSeconds(challengeTtlSeconds)
         ));
 
         try {
@@ -369,7 +373,7 @@ public class PasskeyService {
                 StartAssertionOptions.builder()
                         .username(email)
                         .userVerification(UserVerificationRequirement.REQUIRED)
-                        .timeout(300000L)
+                        .timeout(challengeTtlSeconds * 1000L)
                         .build());
 
         UUID challengeId = UUID.randomUUID();
@@ -383,7 +387,7 @@ public class PasskeyService {
                 null,
                 null,
                 null,
-                Instant.now().plusSeconds(300)
+                Instant.now().plusSeconds(challengeTtlSeconds)
         ));
 
         try {
