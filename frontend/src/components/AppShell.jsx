@@ -11,15 +11,19 @@ const NAV = {
   ADMIN: [
     { to: '/scolarite', label: 'Accueil' },
     { to: '/etudiants', label: 'Dossiers étudiants' },
+    { to: '/cours', label: 'Cours' },
     { to: '/referentiel-cmm', label: 'Référentiel CMM' }
   ],
   LECTURER: [
     { to: '/enseignant', label: 'Accueil' },
+    { to: '/mes-cours', label: 'Mes cours' },
     { to: '/etudiants', label: 'Étudiants' },
     { to: '/referentiel-cmm', label: 'Référentiel CMM' }
   ],
   STUDENT: [
     { to: '/mon-espace', label: 'Mon espace' },
+    { to: '/cours', label: 'Cours' },
+    { to: '/mes-inscriptions', label: 'Mes inscriptions' },
     { to: '/ma-maturite', label: 'Ma maturité' },
     { to: '/referentiel-cmm', label: 'Référentiel CMM' }
   ]

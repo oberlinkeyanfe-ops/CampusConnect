@@ -12,6 +12,11 @@ import StudentDetailPage from './pages/StudentDetailPage.jsx';
 import StudentFormPage from './pages/StudentFormPage.jsx';
 import StudentHomePage from './pages/StudentHomePage.jsx';
 import StudentsPage from './pages/StudentsPage.jsx';
+import CatalogPage from './pages/courses/CatalogPage.jsx';
+import CourseDetailPage from './pages/courses/CourseDetailPage.jsx';
+import CourseFormPage from './pages/courses/CourseFormPage.jsx';
+import LecturerCoursesPage from './pages/courses/LecturerCoursesPage.jsx';
+import MyEnrollmentsPage from './pages/courses/MyEnrollmentsPage.jsx';
 
 function RequireAuth({ roles, children }) {
   const { session } = useAuth();
@@ -44,6 +49,12 @@ export default function App() {
         <Route path="/mon-espace" element={<RequireAuth roles={['STUDENT']}><StudentHomePage /></RequireAuth>} />
         <Route path="/ma-maturite" element={<RequireAuth roles={['STUDENT']}><MyMaturityPage /></RequireAuth>} />
         <Route path="/referentiel-cmm" element={<CmmModelPage />} />
+        <Route path="/cours" element={<CatalogPage />} />
+        <Route path="/cours/nouveau" element={<RequireAuth roles={['ADMIN']}><CourseFormPage /></RequireAuth>} />
+        <Route path="/cours/:id" element={<CourseDetailPage />} />
+        <Route path="/cours/:id/modifier" element={<RequireAuth roles={['ADMIN']}><CourseFormPage /></RequireAuth>} />
+        <Route path="/mes-cours" element={<RequireAuth roles={['LECTURER']}><LecturerCoursesPage /></RequireAuth>} />
+        <Route path="/mes-inscriptions" element={<RequireAuth roles={['STUDENT']}><MyEnrollmentsPage /></RequireAuth>} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
