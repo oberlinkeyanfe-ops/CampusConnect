@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 import { fullName, levelLabel } from '../lib/format.js';
 import { LogoMark } from './Logo.jsx';
+import StudentPhoto from './StudentPhoto.jsx';
 
 /** Carte d'etudiant : identite universitaire et QR code du profil public. */
-export default function StudentCard({ student }) {
+export default function StudentCard({ student, own = false }) {
   const [qr, setQr] = useState(null);
 
   useEffect(() => {
@@ -21,11 +22,12 @@ export default function StudentCard({ student }) {
       <div className="idcard__top">
         <LogoMark size={28} />
         <div>
-          <strong>Université de Yaoundé I</strong>
-          <span>Carte d'étudiant {new Date().getFullYear()}–{new Date().getFullYear() + 1}</span>
+          <strong>CampusConnect · Faculté des Sciences</strong>
+          <span>Carte d'étudiant {new Date().getFullYear()}–{new Date().getFullYear() + 1} · démonstration</span>
         </div>
       </div>
       <div className="idcard__body">
+        <StudentPhoto student={student} own={own} width={84} className="idcard__photo" />
         <div className="idcard__info">
           <span className="idcard__label">Nom</span>
           <strong className="idcard__name">{fullName(student)}</strong>

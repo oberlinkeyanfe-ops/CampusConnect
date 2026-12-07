@@ -4,6 +4,7 @@ import { api } from '../api/client.js';
 import Logo from '../components/Logo.jsx';
 import { CourseMaturityList, MaturityBadge, MaturitySummary } from '../components/Maturity.jsx';
 import { Skills, Timeline } from '../components/Portfolio.jsx';
+import StudentPhoto from '../components/StudentPhoto.jsx';
 import { Alert, Avatar, Spinner } from '../components/ui.jsx';
 import { initials, levelLabel } from '../lib/format.js';
 
@@ -30,9 +31,9 @@ export default function PublicProfilePage() {
         <>
           <section className="public__cover">
             <div className="container public__identity">
-              <Avatar text={initials(profile.student)} size={88} />
+              <StudentPhoto student={profile.student} publicToken={token} width={92} />
               <div>
-                <span className="verified">Profil vérifié par l'Université de Yaoundé I</span>
+                <span className="verified">Profil CampusConnect, site de démonstration</span>
                 <h1>{profile.student.firstName} {profile.student.lastName}</h1>
                 {portfolio?.headline && <p className="public__headline">{portfolio.headline}</p>}
                 <p className="public__meta">
@@ -74,7 +75,7 @@ export default function PublicProfilePage() {
           </div>
         </>
       )}
-      <footer className="footer"><span>CampusConnect · Université de Yaoundé I</span></footer>
+      <footer className="footer"><span>CampusConnect, projet académique INF4057. Site non officiel.</span></footer>
     </div>
   );
 }

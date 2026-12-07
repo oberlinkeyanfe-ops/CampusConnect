@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import Icon from '../components/Icon.jsx';
+import BiometricSettings from '../components/BiometricSettings.jsx';
 import Hero from '../components/Hero.jsx';
 import { MaturityBadge } from '../components/Maturity.jsx';
 import { Presentation, Timeline } from '../components/Portfolio.jsx';
+import PhotoUploader from '../components/PhotoUploader.jsx';
 import StudentCard from '../components/StudentCard.jsx';
 import { Alert, Button, Field, InfoList, Spinner } from '../components/ui.jsx';
 import { GENDERS, formatDate, genderLabel, greeting, today } from '../lib/format.js';
@@ -31,8 +33,8 @@ export default function StudentHomePage() {
 
   return (
     <>
-      <Hero eyebrow={today()} title={greeting(student.firstName)} aside={<StudentCard student={student} />}>
-        <p>Bienvenue dans votre espace. Tenez votre profil à jour : votre présentation et votre parcours accompagnent votre QR code, et vos enseignants suivent ici votre progression en Génie Logiciel.</p>
+      <Hero eyebrow={today()} title={greeting(student.firstName)} aside={<StudentCard student={student} own />}>
+        <p>Votre dossier, votre carte et votre progression. Gardez photo et parcours à jour : ils accompagnent votre QR code.</p>
       </Hero>
 
       <div className="container layout-split">
@@ -65,7 +67,11 @@ export default function StudentHomePage() {
             )}
             <Link to="/ma-maturite" className="section__more">Voir le détail de ma maturité</Link>
           </section>
-          <PasskeySettings />
+          <section className="panel">
+            <div className="panel__title"><h3>Ma photo d'identité</h3></div>
+            <PhotoUploader student={student} onChange={(at) => setStudent((s) => ({ ...s, photoUpdatedAt: at }))} />
+          </section>
+          <BiometricSettings />
           <Coordinates student={student} onSaved={setStudent} />
         </aside>
       </div>
@@ -132,95 +138,6 @@ function Coordinates({ student, onSaved }) {
         </form>
       )}
       <p className="small muted note">Votre nom, votre filière et votre niveau sont gérés par la scolarité.</p>
-    </section>
-  );
-}
-
-
-function PasskeySettings() {
-  const { enrollPasskey, passkeySupported } = useAuth();
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState('');
-
-  const activate = async () => {
-    setLoading(true);
-    setError('');
-    setSuccess(false);
-
-    try {
-      await enrollPasskey();
-      setSuccess(true);
-    } catch (err) {
-      setError(
-        err.name === 'NotAllowedError'
-          ? "Configuration annulée ou expirée. Vous pouvez réessayer."
-          : err.message || "Impossible d'enregistrer votre passkey."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <section className="panel panel--soft">
-      <div className="panel__title">
-        <h3>Sécurité de mon compte</h3>
-        <Icon name="shield" size={22} />
-      </div>
-
-      <p className="small muted">
-        Renforcez la sécurité de votre compte avec une passkey.
-        Utilisez votre empreinte digitale, votre visage ou le
-        verrouillage de votre appareil selon ses capacités.
-      </p>
-
-      {!passkeySupported ? (
-        <Alert tone="warning">
-          Votre navigateur ou cet appareil ne prend pas en charge
-          les passkeys. Essayez avec un navigateur compatible et une
-          connexion sécurisée.
-        </Alert>
-      ) : (
-        <div className="stack">
-          <Button
-            type="button"
-            className="btn--block"
-            loading={loading}
-            disabled={loading}
-            onClick={activate}
-          >
-            <Icon name="fingerprint" size={19} />
-            {loading ? "Configuration en cours..." : "Ajouter une empreinte"}
-          </Button>
-
-          <Button
-            type="button"
-            variant="secondary"
-            className="btn--block"
-            loading={loading}
-            disabled={loading}
-            onClick={activate}
-          >
-            <Icon name="scanFace" size={19} />
-            {loading ? "Configuration en cours..." : "Ajouter la reconnaissance faciale"}
-          </Button>
-
-          {success && (
-            <p className="small" role="status" style={{ color: 'var(--success, #16803c)' }}>
-              <Icon name="check-circle" size={16} />
-              Votre passkey a été enregistrée avec succès !
-            </p>
-          )}
-
-          {error && <Alert tone="warning">{error}</Alert>}
-        </div>
-      )}
-
-      <p className="small muted note">
-        Votre empreinte ou votre visage restent sur votre appareil.
-        CampusConnect ne reçoit pas vos données biométriques.
-      </p>
     </section>
   );
 }

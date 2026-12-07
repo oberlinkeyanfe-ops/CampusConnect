@@ -6,6 +6,14 @@ export default defineConfig({
   server: {
     port: 3000,
     proxy: {
+      '/api/courses': {
+        target: process.env.COURSE_API_URL || 'http://localhost:8085',
+        changeOrigin: true
+      },
+      '/api/enrollments': {
+        target: process.env.ENROLLMENT_API_URL || 'http://localhost:8086',
+        changeOrigin: true
+      },
       '/api/auth': {
         target: process.env.AUTH_API_URL || 'http://localhost:8081',
         changeOrigin: true

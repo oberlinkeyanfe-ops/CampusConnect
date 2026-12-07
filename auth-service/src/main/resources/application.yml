@@ -1,5 +1,9 @@
 server:
   port: ${SERVER_PORT:8081}
+  error:
+    # Le motif d'un refus (ResponseStatusException) est renvoyé au client : sans lui,
+    # l'interface ne peut afficher qu'un message générique.
+    include-message: always
 
 spring:
   application:
@@ -82,4 +86,4 @@ webauthn:
   rp-id: ${WEBAUTHN_RP_ID:localhost}
   rp-name: ${WEBAUTHN_RP_NAME:CampusConnect}
   origin: ${WEBAUTHN_ORIGIN:http://localhost:3000}
-  challenge-ttl-seconds: ${WEBAUTHN_CHALLENGE_TTL_SECONDS:300}
+  challenge-ttl-seconds: ${WEBAUTHN_CHALLENGE_TTL_SECONDS:600}

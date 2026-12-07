@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, setUnauthorizedHandler, tokenStore } from '../api/client.js';
-import { create, get, supported } from '@github/webauthn-json';
+import { createCredential, getCredential, supported } from './webauthn.js';
 
 const AuthContext = createContext(null);
 
@@ -76,86 +76,42 @@ export function AuthProvider({ children }) {
       return open(response.accessToken);
     },
 
-    registerWithPasskey: async (firstName, lastName, email, password) => {
-      if (!supported()) throw new Error('Votre navigateur ne prend pas en charge les passkeys.');
-
-      const options = await api.post('/auth/passkey/register/options', {
+    registerWithPasskey: async (firstName, lastName, email, password, mode) => {
+      if (!supported()) throw new Error('Votre navigateur ne prend pas en charge la biométrie.');
+      const started = await api.post('/auth/passkey/register/options', {
         firstName, lastName, email, password
       }, { auth: false });
-
-      const parsedOptions =
-        typeof options.options === 'string'
-          ? JSON.parse(options.options)
-          : options.options;
-
-      const publicKeyOptions = parsedOptions.publicKey
-        ? parsedOptions
-        : { publicKey: parsedOptions };
-
-      const credential = await create(publicKeyOptions);
-
+      const credential = await createCredential(started.options, mode);
       const response = await api.post('/auth/passkey/register/verify', {
-        challengeId: options.challengeId,
-        credential
+        challengeId: started.challengeId, credential
       }, { auth: false });
-
       return open(response.accessToken);
     },
 
-    enrollPasskey: async () => {
-      if (!supported()) {
-        throw new Error('Votre navigateur ne prend pas en charge les passkeys.');
-      }
-
-      const options = await api.post('/auth/passkey/enroll/options', {});
-      const parsedOptions =
-        typeof options.options === 'string'
-          ? JSON.parse(options.options)
-          : options.options;
-
-      const publicKeyOptions = parsedOptions.publicKey
-        ? parsedOptions
-        : { publicKey: parsedOptions };
-
-      const credential = await create(publicKeyOptions);
-
+    // mode : 'device' (capteur de cet appareil) ou 'phone' (téléphone, par QR code)
+    enrollPasskey: async (mode) => {
+      if (!supported()) throw new Error('Votre navigateur ne prend pas en charge la biométrie.');
+      const started = await api.post('/auth/passkey/enroll/options', {});
+      const credential = await createCredential(started.options, mode);
       const response = await api.post('/auth/passkey/enroll/verify', {
-        challengeId: options.challengeId,
-        credential
+        challengeId: started.challengeId, credential
       });
-
-      if (!response?.success) {
-        throw new Error("L'enregistrement de la passkey n'a pas été confirmé.");
-      }
-
+      if (!response?.success) throw new Error("L'enregistrement n'a pas été confirmé.");
       return true;
     },
 
-    loginWithPasskey: async (email) => {
-      if (!supported()) throw new Error('Votre navigateur ne prend pas en charge les passkeys.');
-
-      const options = await api.post('/auth/passkey/login/options', {
-        email
-      }, { auth: false });
-
-      const parsedOptions =
-        typeof options.options === 'string'
-          ? JSON.parse(options.options)
-          : options.options;
-
-      const publicKeyOptions = parsedOptions.publicKey
-        ? parsedOptions
-        : { publicKey: parsedOptions };
-
-      const credential = await get(publicKeyOptions);
-
+    loginWithPasskey: async (email, mode) => {
+      if (!supported()) throw new Error('Votre navigateur ne prend pas en charge la biométrie.');
+      const started = await api.post('/auth/passkey/login/options', { email }, { auth: false });
+      const credential = await getCredential(started.options, mode);
       const response = await api.post('/auth/passkey/login/verify', {
-        challengeId: options.challengeId,
-        credential
+        challengeId: started.challengeId, credential
       }, { auth: false });
-
       return open(response.accessToken);
     },
+
+    listPasskeys: () => api.get('/auth/passkey/credentials'),
+    removePasskey: (id) => api.del(`/auth/passkey/credentials/${id}`),
 
     passkeySupported: supported(),
 

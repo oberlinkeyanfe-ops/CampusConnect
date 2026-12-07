@@ -12,6 +12,15 @@ import StudentDetailPage from './pages/StudentDetailPage.jsx';
 import StudentFormPage from './pages/StudentFormPage.jsx';
 import StudentHomePage from './pages/StudentHomePage.jsx';
 import StudentsPage from './pages/StudentsPage.jsx';
+import CatalogPage from './pages/courses/CatalogPage.jsx';
+import CourseDetailPage from './pages/courses/CourseDetailPage.jsx';
+import CourseFormPage from './pages/courses/CourseFormPage.jsx';
+import LecturerCoursesPage from './pages/courses/LecturerCoursesPage.jsx';
+import MyEnrollmentsPage from './pages/courses/MyEnrollmentsPage.jsx';
+import CreditsPage from './pages/CreditsPage.jsx';
+import PublicHomePage from './pages/PublicHomePage.jsx';
+import RoomsPage from './pages/timetable/RoomsPage.jsx';
+import TimetablePage from './pages/timetable/TimetablePage.jsx';
 
 function RequireAuth({ roles, children }) {
   const { session } = useAuth();
@@ -21,17 +30,13 @@ function RequireAuth({ roles, children }) {
   return children;
 }
 
-function Home() {
-  const { session } = useAuth();
-  return <Navigate to={session ? homePath(session.role) : '/connexion'} replace />;
-}
-
 const STAFF = ['ADMIN', 'LECTURER'];
 
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Home />} />
+      <Route path="/" element={<PublicHomePage />} />
+      <Route path="/credits" element={<CreditsPage />} />
       <Route path="/connexion" element={<LoginPage />} />
       <Route path="/cmm/:token" element={<PublicProfilePage />} />
       <Route element={<RequireAuth><AppShell /></RequireAuth>}>
@@ -44,6 +49,14 @@ export default function App() {
         <Route path="/mon-espace" element={<RequireAuth roles={['STUDENT']}><StudentHomePage /></RequireAuth>} />
         <Route path="/ma-maturite" element={<RequireAuth roles={['STUDENT']}><MyMaturityPage /></RequireAuth>} />
         <Route path="/referentiel-cmm" element={<CmmModelPage />} />
+        <Route path="/cours" element={<CatalogPage />} />
+        <Route path="/cours/nouveau" element={<RequireAuth roles={['ADMIN']}><CourseFormPage /></RequireAuth>} />
+        <Route path="/cours/:id" element={<CourseDetailPage />} />
+        <Route path="/cours/:id/modifier" element={<RequireAuth roles={['ADMIN']}><CourseFormPage /></RequireAuth>} />
+        <Route path="/mes-cours" element={<RequireAuth roles={['LECTURER']}><LecturerCoursesPage /></RequireAuth>} />
+        <Route path="/mes-inscriptions" element={<RequireAuth roles={['STUDENT']}><MyEnrollmentsPage /></RequireAuth>} />
+        <Route path="/emploi-du-temps" element={<TimetablePage />} />
+        <Route path="/salles" element={<RequireAuth roles={['ADMIN']}><RoomsPage /></RequireAuth>} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
