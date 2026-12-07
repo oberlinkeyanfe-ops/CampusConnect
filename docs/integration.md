@@ -92,3 +92,51 @@ jetons et ses comptes de test n'existent pas dans `auth_db`, ce qui rendrait tou
 - Port : `8082`
 - Santé : `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness`
 - Métriques Prometheus : `/actuator/prometheus`
+
+## Emploi du temps, photo d'identité, connexion biométrique
+
+### Course Service : salles et séances
+
+| Méthode | Chemin | Rôle | Objet |
+|---|---|---|---|
+| GET | `/api/courses/rooms` | connecté | Liste des salles |
+| POST, PUT, DELETE | `/api/courses/rooms[/{id}]` | ADMIN | Gestion des salles |
+| GET | `/api/courses/timetable?semester&level&program&lecturerId&roomId&courseIds` | connecté | Séances filtrées |
+| GET | `/api/courses/timetable/mine` | LECTURER | Séances de l'enseignant connecté |
+| GET | `/api/courses/{courseId}/sessions` | connecté | Séances d'un cours |
+| POST | `/api/courses/{courseId}/sessions` | ADMIN | Planifier une séance |
+| PUT, DELETE | `/api/courses/sessions/{id}` | ADMIN | Déplacer ou supprimer |
+
+Une séance est refusée (409 ou 422, champ `code`) si la salle est occupée (`ROOM_CONFLICT`),
+si l'enseignant du cours a déjà une séance (`LECTURER_CONFLICT`), si le même niveau et la même
+filière ont déjà cours (`COHORT_CONFLICT`), si la salle est trop petite (`ROOM_TOO_SMALL`) ou hors
+service (`ROOM_INACTIVE`), ou si le créneau sort de 7 h – 20 h du lundi au samedi (`INVALID_PERIOD`).
+Deux planifications simultanées sur le même semestre sont sérialisées par un verrou PostgreSQL.
+
+### Student Service : photo d'identité
+
+`PUT`, `GET`, `DELETE` sur `/api/students/me/photo` (étudiant) et `/api/students/{id}/photo`
+(scolarité ; lecture ouverte aux enseignants). `GET /api/students/public/photo/{token}` sert le
+profil public. Envoi en `multipart/form-data`, champ `file`.
+
+Règles : JPEG ou PNG, 3 Mo au plus, 300 × 385 px au moins, proportions 35 × 45 mm à 6 % près.
+L'image est décodée, redimensionnée en 413 × 531 px et réécrite en JPEG : les métadonnées du
+fichier d'origine ne sont pas conservées. Codes d'erreur : `PHOTO_EMPTY`, `PHOTO_TOO_LARGE`,
+`PHOTO_UNSUPPORTED`, `PHOTO_UNREADABLE`, `PHOTO_TOO_SMALL`, `PHOTO_BAD_RATIO`.
+
+### Auth Service : WebAuthn
+
+| Variable | Valeur |
+|---|---|
+| `WEBAUTHN_RP_ID` | Domaine du site, sans `https://` ni chemin |
+| `WEBAUTHN_ORIGIN` | Origine complète du site ; plusieurs valeurs séparées par des virgules |
+
+`GET /api/auth/passkey/credentials` liste les appareils enregistrés du compte connecté,
+`DELETE /api/auth/passkey/credentials/{id}` en retire un. La connexion par téléphone (QR code)
+demande le Bluetooth activé sur l'ordinateur et sur le téléphone, et un site servi en https.
+
+### Photographies du site
+
+`frontend/public/photos/credits.json` recense auteur, licence et source de chaque image ; la page
+`/credits` l'affiche. Les fichiers de `photos/fournies/` sont à remplacer par des photos dont
+l'équipe détient les droits avant toute mise en ligne publique.

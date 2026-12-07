@@ -69,6 +69,10 @@ public class PasskeyCredential {
         return id;
     }
 
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
     public UUID getUserId() {
         return userId;
     }

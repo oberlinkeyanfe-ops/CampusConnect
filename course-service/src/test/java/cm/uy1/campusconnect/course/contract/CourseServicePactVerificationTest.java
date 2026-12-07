@@ -49,6 +49,8 @@ class CourseServicePactVerificationTest {
     @MockBean
     private CourseService courseService;
     @MockBean
+    private cm.uy1.campusconnect.course.timetable.TimetableService timetableService;
+    @MockBean
     private PerformanceService performanceService;
     @MockBean
     private JwtDecoder jwtDecoder;

@@ -4,6 +4,7 @@ import cm.uy1.inf4057.auth.user.User;
 import cm.uy1.inf4057.auth.user.UserRepository;
 import com.yubico.webauthn.CredentialRepository;
 import com.yubico.webauthn.RegisteredCredential;
+import com.yubico.webauthn.data.AuthenticatorTransport;
 import com.yubico.webauthn.data.ByteArray;
 import com.yubico.webauthn.data.PublicKeyCredentialDescriptor;
 import com.yubico.webauthn.data.PublicKeyCredentialType;
@@ -44,6 +45,7 @@ public class JpaCredentialRepository implements CredentialRepository {
                 .map(credential -> PublicKeyCredentialDescriptor.builder()
                         .id(decode(credential.getCredentialId()))
                         .type(PublicKeyCredentialType.PUBLIC_KEY)
+                        .transports(transportsOf(credential))
                         .build())
                 .collect(Collectors.toSet());
     }
@@ -97,6 +99,18 @@ public class JpaCredentialRepository implements CredentialRepository {
                 .publicKeyCose(decode(credential.getPublicKeyCose()))
                 .signatureCount(credential.getSignatureCount())
                 .build();
+    }
+
+    private static Optional<Set<AuthenticatorTransport>> transportsOf(PasskeyCredential credential) {
+        String stored = credential.getTransports();
+        if (stored == null || stored.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(java.util.Arrays.stream(stored.split(","))
+                .map(String::trim)
+                .filter(value -> !value.isEmpty())
+                .map(AuthenticatorTransport::of)
+                .collect(Collectors.toSet()));
     }
 
     private ByteArray decode(String value) {

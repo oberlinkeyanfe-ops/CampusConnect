@@ -8,6 +8,12 @@ server:
 spring:
   application:
     name: student-service
+  servlet:
+    multipart:
+      # Photo d'identité : la règle métier (3 Mo) est appliquée par PhotoPolicy ; cette limite,
+      # légèrement supérieure, coupe les envois abusifs avant qu'ils n'occupent la mémoire.
+      max-file-size: 4MB
+      max-request-size: 5MB
   config:
     import: optional:configserver:${CONFIG_SERVER_URI:http://localhost:8888}
   cloud:

@@ -24,8 +24,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.security.SecureRandom;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 @Service
 public class PasskeyService {
+
+    private static final Logger log = LoggerFactory.getLogger(PasskeyService.class);
 
     private final long challengeTtlSeconds;
     private final RelyingParty relyingParty;
@@ -150,7 +155,7 @@ public class PasskeyService {
             PublicKeyCredential<AuthenticatorAttestationResponse,
                     ClientRegistrationExtensionOutputs> response =
                     PublicKeyCredential.parseRegistrationResponseJson(
-                            request.credential());
+                            request.credentialJson());
 
             RegistrationResult result = relyingParty.finishRegistration(
                     FinishRegistrationOptions.builder()
@@ -193,7 +198,7 @@ public class PasskeyService {
                     challenge.getUserHandle(),
                     result.getPublicKeyCose().getBase64Url(),
                     result.getSignatureCount(),
-                    ""
+                    transportsOf(result)
             ));
 
             outboxService.save(
@@ -214,6 +219,9 @@ public class PasskeyService {
         } catch (ResponseStatusException e) {
             throw e;
         } catch (Exception e) {
+            // La cause exacte (origine, RP ID, signature...) n'est jamais renvoyée au client,
+            // mais sans elle un échec en production est impossible à diagnostiquer.
+            log.warn("WebAuthn refusé : {}", e.toString());
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "Échec de la vérification de la passkey");
@@ -232,14 +240,13 @@ public class PasskeyService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED, "Compte indisponible"));
 
-        byte[] handle = new byte[32];
-        new SecureRandom().nextBytes(handle);
-        String userHandle = new ByteArray(handle).getBase64Url();
+        ByteArray handle = stableUserHandle(user);
+        String userHandle = handle.getBase64Url();
 
         UserIdentity identity = UserIdentity.builder()
                 .name(user.getEmail())
                 .displayName(user.getFirstName() + " " + user.getLastName())
-                .id(new ByteArray(handle))
+                .id(handle)
                 .build();
 
         AuthenticatorSelectionCriteria selection =
@@ -314,7 +321,7 @@ public class PasskeyService {
             PublicKeyCredential<AuthenticatorAttestationResponse,
                     ClientRegistrationExtensionOutputs> response =
                     PublicKeyCredential.parseRegistrationResponseJson(
-                            request.credential());
+                            request.credentialJson());
 
             RegistrationResult result = relyingParty.finishRegistration(
                     FinishRegistrationOptions.builder()
@@ -343,16 +350,77 @@ public class PasskeyService {
                     challenge.getUserHandle(),
                     result.getPublicKeyCose().getBase64Url(),
                     result.getSignatureCount(),
-                    ""
+                    transportsOf(result)
             ));
 
         } catch (ResponseStatusException e) {
             throw e;
         } catch (Exception e) {
+            // La cause exacte (origine, RP ID, signature...) n'est jamais renvoyée au client,
+            // mais sans elle un échec en production est impossible à diagnostiquer.
+            log.warn("WebAuthn refusé : {}", e.toString());
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "Échec de l'enregistrement de la passkey");
         }
+    }
+
+    /**
+     * Identifiant WebAuthn de l'utilisateur ({@code user.id}).
+     *
+     * <p>La spécification exige qu'il désigne le compte, pas la clé : un second appareil enregistré
+     * pour le même compte doit porter le même identifiant, sinon la connexion échoue dès que
+     * l'authentificateur présente une autre clé que la première. On réutilise donc celui des clés
+     * existantes ; à défaut, il est dérivé de l'UUID du compte, qui ne change jamais.
+     */
+    private ByteArray stableUserHandle(User user) {
+        return credentials.findAllByUserId(user.getId()).stream()
+                .findFirst()
+                .map(existing -> {
+                    try {
+                        return ByteArray.fromBase64Url(existing.getUserHandle());
+                    } catch (com.yubico.webauthn.data.exception.Base64UrlException e) {
+                        throw new IllegalStateException("Identifiant WebAuthn invalide en base", e);
+                    }
+                })
+                .orElseGet(() -> {
+                    UUID id = user.getId();
+                    return new ByteArray(java.nio.ByteBuffer.allocate(16)
+                            .putLong(id.getMostSignificantBits())
+                            .putLong(id.getLeastSignificantBits())
+                            .array());
+                });
+    }
+
+    /**
+     * Transports annoncés par l'authentificateur (internal, hybrid, usb...), conservés pour que le
+     * navigateur propose directement le bon chemin à la connexion : le téléphone par QR code
+     * pour une clé créée sur un téléphone, le capteur local sinon.
+     */
+    private static String transportsOf(RegistrationResult result) {
+        return result.getKeyId().getTransports()
+                .map(set -> set.stream()
+                        .map(AuthenticatorTransport::getId)
+                        .collect(java.util.stream.Collectors.joining(",")))
+                .orElse("");
+    }
+
+    /** Clés enregistrées pour le compte connecté : sert à l'écran « Sécurité de mon compte ». */
+    @Transactional(readOnly = true)
+    public java.util.List<PasskeySummary> listCredentials(UUID authenticatedUserId) {
+        return credentials.findAllByUserId(authenticatedUserId).stream()
+                .map(c -> new PasskeySummary(c.getId(), c.getCreatedAt()))
+                .toList();
+    }
+
+    /** Révoque une clé du compte connecté. Sans effet si elle appartient à un autre compte. */
+    @Transactional
+    public void deleteCredential(UUID authenticatedUserId, UUID credentialRowId) {
+        credentials.findById(credentialRowId)
+                .filter(c -> c.getUserId().equals(authenticatedUserId))
+                .ifPresentOrElse(credentials::delete, () -> {
+                    throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Clé introuvable");
+                });
     }
 
     @Transactional
@@ -415,7 +483,7 @@ public class PasskeyService {
             PublicKeyCredential<AuthenticatorAssertionResponse,
                     ClientAssertionExtensionOutputs> response =
                     PublicKeyCredential.parseAssertionResponseJson(
-                            request.credential());
+                            request.credentialJson());
 
             AssertionResult result = relyingParty.finishAssertion(
                     FinishAssertionOptions.builder()
@@ -444,6 +512,9 @@ public class PasskeyService {
         } catch (ResponseStatusException e) {
             throw e;
         } catch (Exception e) {
+            // La cause exacte (origine, RP ID, signature...) n'est jamais renvoyée au client,
+            // mais sans elle un échec en production est impossible à diagnostiquer.
+            log.warn("WebAuthn refusé : {}", e.toString());
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "Connexion passkey refusée");

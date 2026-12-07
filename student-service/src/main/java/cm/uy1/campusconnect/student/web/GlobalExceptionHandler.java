@@ -54,6 +54,18 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.BAD_REQUEST, "INVALID_PARAMETER", "Parametre invalide : " + ex.getName());
     }
 
+    /** Fichier au-delà de la limite multipart : même réponse que la règle métier, pas une erreur 500. */
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ProblemDetail handleUploadTooLarge(org.springframework.web.multipart.MaxUploadSizeExceededException ex) {
+        return problem(HttpStatus.PAYLOAD_TOO_LARGE, "PHOTO_TOO_LARGE", "La photo dépasse 3 Mo");
+    }
+
+    /** Requête multipart sans la partie attendue. */
+    @ExceptionHandler(org.springframework.web.multipart.support.MissingServletRequestPartException.class)
+    public ProblemDetail handleMissingPart(org.springframework.web.multipart.support.MissingServletRequestPartException ex) {
+        return problem(HttpStatus.BAD_REQUEST, "PHOTO_EMPTY", "Aucun fichier reçu");
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     public ProblemDetail handleAccessDenied(AccessDeniedException ex) {
         return problem(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Acces refuse");

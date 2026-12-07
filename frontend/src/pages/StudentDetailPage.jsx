@@ -6,6 +6,8 @@ import Icon from '../components/Icon.jsx';
 import { AssessmentModal, CourseMaturityList, MaturityBadge, MaturitySummary } from '../components/Maturity.jsx';
 import { Presentation, Timeline } from '../components/Portfolio.jsx';
 import QrCard from '../components/QrCard.jsx';
+import PhotoUploader from '../components/PhotoUploader.jsx';
+import StudentPhoto from '../components/StudentPhoto.jsx';
 import { Alert, Avatar, Button, Card, InfoList, Modal, Spinner, StatusBadge } from '../components/ui.jsx';
 import { formatDate, formatDateTime, fullName, genderLabel, initials, levelLabel } from '../lib/format.js';
 
@@ -61,7 +63,7 @@ export default function StudentDetailPage() {
       <Link className="back-link" to="/etudiants"><Icon name="back" size={16} /> Étudiants</Link>
 
       <div className="profile-head profile-head--cover">
-        <Avatar text={initials(student)} size={72} />
+        <StudentPhoto student={student} width={84} />
         <div className="profile-head__main">
           <h1>{fullName(student)}</h1>
           {portfolio?.headline && <p className="profile-head__headline">{portfolio.headline}</p>}
@@ -117,6 +119,12 @@ export default function StudentDetailPage() {
               ['Sexe', genderLabel(student.gender)]
             ]} />
           </Card>
+          {isAdmin && (
+            <Card title="Photo d'identité">
+              <PhotoUploader student={student} own={false} endpoint={`/students/${student.id}/photo`}
+                             onChange={(at) => setStudent((s) => ({ ...s, photoUpdatedAt: at }))} />
+            </Card>
+          )}
           <Card title="Coordonnées et compte">
             <InfoList items={[
               ['Email', student.email],

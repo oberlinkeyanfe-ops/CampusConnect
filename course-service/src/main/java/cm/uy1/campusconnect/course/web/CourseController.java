@@ -26,6 +26,7 @@ import cm.uy1.campusconnect.course.domain.CourseStatus;
 import cm.uy1.campusconnect.course.domain.Level;
 import cm.uy1.campusconnect.course.domain.Semester;
 import cm.uy1.campusconnect.course.service.CourseService;
+import cm.uy1.campusconnect.course.timetable.TimetableService;
 import cm.uy1.campusconnect.course.web.dto.CourseDtos.AssignLecturerRequest;
 import cm.uy1.campusconnect.course.web.dto.CourseDtos.CourseResponse;
 import cm.uy1.campusconnect.course.web.dto.CourseDtos.CreateCourseRequest;
@@ -38,9 +39,11 @@ import jakarta.validation.Valid;
 public class CourseController {
 
     private final CourseService courseService;
+    private final TimetableService timetable;
 
-    public CourseController(CourseService courseService) {
+    public CourseController(CourseService courseService, TimetableService timetable) {
         this.courseService = courseService;
+        this.timetable = timetable;
     }
 
     @PostMapping
@@ -90,6 +93,8 @@ public class CourseController {
     @PutMapping("/{id}/lecturer")
     @PreAuthorize("hasRole('ADMIN')")
     public CourseResponse assignLecturer(@PathVariable UUID id, @Valid @RequestBody AssignLecturerRequest request) {
+        // Un enseignant ne peut pas reprendre un cours dont les séances chevauchent les siennes.
+        timetable.assertLecturerAvailable(id, request.lecturerId());
         return courseService.assignLecturer(id, request);
     }
 

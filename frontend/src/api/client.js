@@ -38,13 +38,15 @@ export function setUnauthorizedHandler(handler) {
 
 async function request(method, path, { body, auth = true, raw = false } = {}) {
   const headers = { Accept: raw ? '*/*' : 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // Un FormData (envoi de fichier) fixe lui-même son Content-Type, frontière multipart comprise.
+  const form = typeof FormData !== 'undefined' && body instanceof FormData;
+  if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
   const token = tokenStore.get();
   if (auth && token) headers.Authorization = `Bearer ${token}`;
 
   let response;
   try {
-    response = await fetch(`${API_BASE}/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    response = await fetch(`${API_BASE}/api${path}`, { method, headers, body: body === undefined ? undefined : form ? body : JSON.stringify(body) });
   } catch {
     throw new ApiError(0, 'Impossible de joindre le serveur. Vérifiez que le service est démarré.');
   }
@@ -58,9 +60,14 @@ async function request(method, path, { body, auth = true, raw = false } = {}) {
     } catch {
       /* corps vide ou non JSON */
     }
-    const message = response.status === 400 || response.status === 409
-      ? problem.detail || MESSAGES[response.status]
-      : MESSAGES[response.status] || problem.detail || `Erreur ${response.status}`;
+    // Le Service Étudiant répond en RFC 7807 (detail) ; l'Auth Service en erreur Spring (message).
+    const reason = problem.detail
+      || (problem.message && !/^(No message available|Unauthorized|Forbidden|Bad Request)$/i.test(problem.message)
+        ? problem.message : null);
+    const explicit = response.status === 400 || response.status === 409 || path.startsWith('/auth/');
+    const message = explicit
+      ? reason || MESSAGES[response.status] || `Erreur ${response.status}`
+      : MESSAGES[response.status] || reason || `Erreur ${response.status}`;
     throw new ApiError(response.status, message, problem.errors || {}, problem.code);
   }
 
@@ -76,7 +83,7 @@ export const api = {
   put: (path, body, options) => request('PUT', path, { ...options, body }),
   patch: (path, body, options) => request('PATCH', path, { ...options, body }),
   del: (path, options) => request('DELETE', path, options),
-  blob: (path) => request('GET', path, { raw: true })
+  blob: (path, options) => request('GET', path, { ...options, raw: true })
 };
 
 export function query(params) {

@@ -1,5 +1,9 @@
 server:
   port: ${SERVER_PORT:8081}
+  error:
+    # Le motif d'un refus (ResponseStatusException) est renvoyé au client : sans lui,
+    # l'interface ne peut afficher qu'un message générique.
+    include-message: always
 
 spring:
   application:

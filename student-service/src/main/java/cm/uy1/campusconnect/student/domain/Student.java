@@ -89,6 +89,10 @@ public class Student {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    /** Date du dernier dépôt de photo ; nul tant que l'étudiant n'en a pas. */
+    @Column(name = "photo_updated_at")
+    private Instant photoUpdatedAt;
+
     protected Student() {
     }
 
@@ -113,6 +117,15 @@ public class Student {
     @PreUpdate
     void onUpdate() {
         updatedAt = Instant.now();
+    }
+
+    public Instant getPhotoUpdatedAt() {
+        return photoUpdatedAt;
+    }
+
+    /** Appelé au dépôt (date du dépôt) ou au retrait (nul) de la photo. */
+    public void markPhoto(Instant when) {
+        this.photoUpdatedAt = when;
     }
 
     /** Partie du profil geree par l'etudiant lui-meme. */

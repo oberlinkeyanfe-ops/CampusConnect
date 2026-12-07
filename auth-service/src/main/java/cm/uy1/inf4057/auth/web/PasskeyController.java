@@ -62,4 +62,18 @@ public class PasskeyController {
         passkeyService.finishEnrollment(request, userId);
         return Map.of("success", true);
     }
+
+    @org.springframework.web.bind.annotation.GetMapping("/credentials")
+    public java.util.List<cm.uy1.inf4057.auth.webauthn.PasskeySummary> credentials(
+            Authentication authentication) {
+        return passkeyService.listCredentials(UUID.fromString(authentication.getName()));
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/credentials/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteCredential(
+            @org.springframework.web.bind.annotation.PathVariable UUID id,
+            Authentication authentication) {
+        passkeyService.deleteCredential(UUID.fromString(authentication.getName()), id);
+    }
 }
