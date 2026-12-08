@@ -97,8 +97,9 @@ export async function createCredential(serverOptions, mode) {
 }
 
 /** Demande une signature avec une clé existante. */
-export async function getCredential(serverOptions, mode) {
+export async function getCredential(serverOptions, mode, timeout = 60000) {
   const json = applyMode(unwrap(serverOptions), mode, false);
+  json.timeout = timeout;
   const credential = await navigator.credentials.get({ publicKey: decodeRequest(json) });
   if (!credential) throw new DOMException('Aucune clé présentée', 'NotAllowedError');
   return encode(credential);

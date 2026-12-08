@@ -83,7 +83,12 @@ export function AuthProvider({ children }) {
       }, { auth: false });
       const credential = await createCredential(started.options, mode);
       const response = await api.post('/auth/passkey/register/verify', {
+<<<<<<< HEAD
         challengeId: started.challengeId, credential
+=======
+        challengeId: options.challengeId,
+        credential: JSON.stringify(credential)
+>>>>>>> 80aebad (fix: improve WebAuthn passkey authentication)
       }, { auth: false });
       return open(response.accessToken);
     },
@@ -94,18 +99,53 @@ export function AuthProvider({ children }) {
       const started = await api.post('/auth/passkey/enroll/options', {});
       const credential = await createCredential(started.options, mode);
       const response = await api.post('/auth/passkey/enroll/verify', {
+<<<<<<< HEAD
         challengeId: started.challengeId, credential
+=======
+        challengeId: options.challengeId,
+        credential: JSON.stringify(credential)
+>>>>>>> 80aebad (fix: improve WebAuthn passkey authentication)
       });
       if (!response?.success) throw new Error("L'enregistrement n'a pas été confirmé.");
       return true;
     },
 
+<<<<<<< HEAD
     loginWithPasskey: async (email, mode) => {
       if (!supported()) throw new Error('Votre navigateur ne prend pas en charge la biométrie.');
       const started = await api.post('/auth/passkey/login/options', { email }, { auth: false });
       const credential = await getCredential(started.options, mode);
       const response = await api.post('/auth/passkey/login/verify', {
         challengeId: started.challengeId, credential
+=======
+    loginWithPasskey: async (email) => {
+      if (!supported()) throw new Error('Votre navigateur ne prend pas en charge les passkeys.');
+
+      const options = await api.post('/auth/passkey/login/options', {
+        email
+      }, { auth: false });
+
+      const parsedOptions =
+        typeof options.options === 'string'
+          ? JSON.parse(options.options)
+          : options.options;
+
+      const publicKeyOptions = parsedOptions.publicKey
+        ? parsedOptions
+        : { publicKey: parsedOptions };
+
+      const credential = await get({
+        ...publicKeyOptions,
+        publicKey: {
+          ...publicKeyOptions.publicKey,
+          timeout: 120000
+        }
+      });
+
+      const response = await api.post('/auth/passkey/login/verify', {
+        challengeId: options.challengeId,
+        credential: JSON.stringify(credential)
+>>>>>>> 80aebad (fix: improve WebAuthn passkey authentication)
       }, { auth: false });
       return open(response.accessToken);
     },
