@@ -47,6 +47,15 @@ spring:
     publisher-returns: true
     template:
       mandatory: true
+    listener:
+      simple:
+        # Cinq essais espacés, puis le message est écarté au lieu de tourner en boucle.
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 5
+          initial-interval: 2s
+          multiplier: 2
 
   jackson:
     time-zone: UTC
@@ -87,3 +96,11 @@ webauthn:
   rp-name: ${WEBAUTHN_RP_NAME:CampusConnect}
   origin: ${WEBAUTHN_ORIGIN:http://localhost:3000}
   challenge-ttl-seconds: ${WEBAUTHN_CHALLENGE_TTL_SECONDS:600}
+
+auth:
+  # Inscription libre fermée par défaut : on entre par une demande d'admission validée par la scolarité.
+  self-registration: ${AUTH_SELF_REGISTRATION:false}
+  # Premier compte de la scolarité, créé au démarrage s'il n'existe aucun administrateur.
+  bootstrap-admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}

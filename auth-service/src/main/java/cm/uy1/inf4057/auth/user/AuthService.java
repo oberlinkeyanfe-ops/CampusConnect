@@ -22,20 +22,24 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final OutboxService outboxService;
+    private final AccountService accounts;
 
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
-            OutboxService outboxService) {
+            OutboxService outboxService,
+            AccountService accounts) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.outboxService = outboxService;
+        this.accounts = accounts;
     }
 
     @Transactional
     public String register(RegisterRequest request) {
+        accounts.requireSelfRegistration();
         String email = normalizeEmail(request.email());
 
         if (userRepository.existsByEmail(email)) {
@@ -84,25 +88,30 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public String login(LoginRequest request) {
-        String email = normalizeEmail(request.email());
+        User user = accounts.findByIdentifier(request.email())
+                .orElseThrow(AuthService::badCredentials);
 
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.UNAUTHORIZED,
-                        "Identifiants incorrects"
-                ));
-
+        if (user.isEnabled() && user.isPendingActivation()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Compte non activé : définissez d'abord votre mot de passe"
+            );
+        }
         if (!user.isEnabled()
                 || !passwordEncoder.matches(
                         request.password(),
                         user.getPasswordHash())) {
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "Identifiants incorrects"
-            );
+            throw badCredentials();
         }
 
         return jwtService.generateToken(user);
+    }
+
+    private static ResponseStatusException badCredentials() {
+        return new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Identifiants incorrects"
+        );
     }
 
     private String normalizeEmail(String email) {

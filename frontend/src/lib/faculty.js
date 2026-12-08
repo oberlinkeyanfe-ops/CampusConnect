@@ -38,11 +38,11 @@ export const CYCLES = [
 ];
 
 export const ADMISSION_STEPS = [
-  { title: 'Préinscription en ligne', text: "Sur la plateforme de préinscription de l'université, pendant la période fixée par le communiqué du Recteur." },
-  { title: 'Paiement des frais', text: 'Les frais de préinscription se règlent auprès des opérateurs désignés par le communiqué, avec le code reçu en ligne.' },
-  { title: 'Dépôt du dossier', text: 'Dossier papier remis à la faculté, sur rendez-vous, avec les pièces listées ci-contre.' },
-  { title: "Liste d'admission", text: "Publiée par l'université, sous réserve de l'authentification des diplômes." },
-  { title: 'Inscription', text: 'Inscription administrative et visite médicale, obligatoire pour tout nouvel étudiant.' }
+  { title: 'Demande en ligne', text: "Vos informations, vos études précédentes, votre moyenne et la formation visée. Vous recevez un numéro de dossier." },
+  { title: 'Examen par la scolarité', text: 'Votre dossier est étudié. Vous suivez son état avec votre numéro de dossier.' },
+  { title: 'Décision', text: "Admis : un matricule et une adresse institutionnelle vous sont attribués. Refusé : le motif vous est indiqué." },
+  { title: 'Activation du compte', text: 'À la première connexion, vous choisissez votre mot de passe.' },
+  { title: 'Inscription aux cours', text: "Depuis votre espace étudiant : cours, emploi du temps, carte et photo d'identité." }
 ];
 
 export const ADMISSION_DOCUMENTS = [
@@ -70,7 +70,11 @@ export const SPACES = [
 export const FAQ = [
   {
     q: "Comment obtenir un compte ?",
-    a: "Créez-le depuis la page de connexion avec votre adresse e-mail. Votre dossier étudiant et votre matricule sont générés dans la foulée."
+    a: "Déposez une demande d'admission. Si la scolarité vous admet, vous recevez un matricule et une adresse en @campus-connect.com, puis vous activez votre compte en choisissant un mot de passe. Les enseignants reçoivent leur compte de la scolarité."
+  },
+  {
+    q: "J'ai perdu mon numéro de dossier",
+    a: "Il n'est affiché qu'une fois, au dépôt. Adressez-vous à la scolarité : elle peut retrouver votre demande et vous remettre un nouveau code d'activation."
   },
   {
     q: 'Comment se connecter par empreinte ou par reconnaissance faciale ?',

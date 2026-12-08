@@ -10,4 +10,10 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByEmail(String email);
 
     boolean existsByEmail(String email);
+
+    Optional<User> findByMatricule(String matricule);
+
+    boolean existsByRole(Role role);
+
+    java.util.List<User> findByRoleInOrderByLastNameAscFirstNameAsc(java.util.Collection<Role> roles);
 }

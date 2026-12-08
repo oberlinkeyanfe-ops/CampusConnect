@@ -130,6 +130,9 @@ services:
       RABBITMQ_USER: campus
       RABBITMQ_PASSWORD: campus
       JWT_SECRET: ${JWT_SECRET:-campusconnect-dev-secret-key-change-me-0123456789}
+      # Premier compte de la scolarité, créé au démarrage s'il n'existe aucun administrateur
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-scolarite@campus-connect.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Scolarite-locale-2026}
       CONFIG_ENABLED: ${CONFIG_ENABLED:-true}
       CONFIG_SERVER_URI: http://config-server:8888
       EUREKA_ENABLED: ${EUREKA_ENABLED:-true}

@@ -17,6 +17,11 @@ import CourseDetailPage from './pages/courses/CourseDetailPage.jsx';
 import CourseFormPage from './pages/courses/CourseFormPage.jsx';
 import LecturerCoursesPage from './pages/courses/LecturerCoursesPage.jsx';
 import MyEnrollmentsPage from './pages/courses/MyEnrollmentsPage.jsx';
+import AccountsPage from './pages/admission/AccountsPage.jsx';
+import ActivationPage from './pages/admission/ActivationPage.jsx';
+import AdmissionPage from './pages/admission/AdmissionPage.jsx';
+import AdmissionsAdminPage from './pages/admission/AdmissionsAdminPage.jsx';
+import AdmissionTrackPage from './pages/admission/AdmissionTrackPage.jsx';
 import CreditsPage from './pages/CreditsPage.jsx';
 import PublicHomePage from './pages/PublicHomePage.jsx';
 import RoomsPage from './pages/timetable/RoomsPage.jsx';
@@ -37,6 +42,9 @@ export default function App() {
     <Routes>
       <Route path="/" element={<PublicHomePage />} />
       <Route path="/credits" element={<CreditsPage />} />
+      <Route path="/admission" element={<AdmissionPage />} />
+      <Route path="/admission/suivi" element={<AdmissionTrackPage />} />
+      <Route path="/activation" element={<ActivationPage />} />
       <Route path="/connexion" element={<LoginPage />} />
       <Route path="/cmm/:token" element={<PublicProfilePage />} />
       <Route element={<RequireAuth><AppShell /></RequireAuth>}>
@@ -56,6 +64,8 @@ export default function App() {
         <Route path="/mes-cours" element={<RequireAuth roles={['LECTURER']}><LecturerCoursesPage /></RequireAuth>} />
         <Route path="/mes-inscriptions" element={<RequireAuth roles={['STUDENT']}><MyEnrollmentsPage /></RequireAuth>} />
         <Route path="/emploi-du-temps" element={<TimetablePage />} />
+        <Route path="/admissions" element={<RequireAuth roles={['ADMIN']}><AdmissionsAdminPage /></RequireAuth>} />
+        <Route path="/comptes" element={<RequireAuth roles={['ADMIN']}><AccountsPage /></RequireAuth>} />
         <Route path="/salles" element={<RequireAuth roles={['ADMIN']}><RoomsPage /></RequireAuth>} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

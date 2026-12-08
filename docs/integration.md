@@ -140,3 +140,50 @@ demande le Bluetooth activé sur l'ordinateur et sur le téléphone, et un site 
 `frontend/public/photos/credits.json` recense auteur, licence et source de chaque image ; la page
 `/credits` l'affiche. Les fichiers de `photos/fournies/` sont à remplacer par des photos dont
 l'équipe détient les droits avant toute mise en ligne publique.
+
+## Admission, comptes et première connexion
+
+Il n'y a plus d'inscription libre. Un candidat dépose une demande, la scolarité décide, et le
+compte n'est ouvert qu'après admission.
+
+```
+Candidat ── POST /api/students/admissions ──▶ Student Service        (numéro de dossier)
+Scolarité ─ POST …/admissions/{id}/accept ──▶ Student Service        (dossier, matricule, adresse)
+                                               │ admission.accepted (RabbitMQ, campus.events)
+                                               ▼
+                                             Auth Service            (compte sans mot de passe)
+Étudiant ── POST /api/auth/activate ────────▶ Auth Service           (choix du mot de passe, jeton)
+```
+
+### Student Service
+
+| Méthode | Chemin | Accès | Objet |
+|---|---|---|---|
+| POST | `/api/students/admissions` | public | Dépôt ; renvoie le numéro de dossier, une seule fois |
+| POST | `/api/students/admissions/track` | public | Suivi par numéro de dossier et adresse personnelle |
+| GET | `/api/students/admissions?status=` | ADMIN | Liste des demandes |
+| GET | `/api/students/admissions/pending-count` | ADMIN | Nombre de demandes à traiter |
+| POST | `/api/students/admissions/{id}/accept` | ADMIN | Admission |
+| POST | `/api/students/admissions/{id}/reject` | ADMIN | Refus, motif obligatoire |
+
+À l'admission, l'étudiant reçoit un matricule et l'adresse `prenom@campus-connect.com`
+(`prenom.nom@`, puis `prenom.nom2@` si elle est prise). Seule l'empreinte SHA-256 du numéro de
+dossier est conservée ; elle est transmise au service d'authentification comme code d'activation.
+
+### Auth Service
+
+| Méthode | Chemin | Accès | Objet |
+|---|---|---|---|
+| POST | `/api/auth/login` | public | `email` accepte l'adresse ou le matricule |
+| POST | `/api/auth/activate` | public | `identifier`, `code`, `password` ; cinq essais, puis blocage |
+| GET, POST | `/api/auth/accounts` | ADMIN | Comptes du personnel (`LECTURER`, `ADMIN`) |
+| POST | `/api/auth/accounts/{id}/activation-code` | ADMIN | Nouveau code, l'ancien mot de passe est annulé |
+| PUT | `/api/auth/accounts/{id}/enabled` | ADMIN | Désactiver ou réactiver |
+
+| Variable | Rôle |
+|---|---|
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Premier compte de la scolarité, créé au démarrage s'il n'existe aucun administrateur (12 caractères au moins) |
+| `AUTH_SELF_REGISTRATION` | `true` rouvre `/api/auth/register` ; `false` par défaut |
+
+Les notifications sont internes à l'application : compteur de demandes dans le menu de la
+scolarité, décision affichée sur la page de suivi du candidat. Aucun courriel n'est envoyé.

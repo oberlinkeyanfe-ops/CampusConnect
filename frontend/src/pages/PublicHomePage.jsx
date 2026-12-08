@@ -55,11 +55,11 @@ export default function PublicHomePage() {
 
         <div className="site-hero__bottom">
           <h1>La faculté où l'on apprend les sciences, de la licence au doctorat.</h1>
-          <a href="#admission" className="site-hero__box">
+          <Link to="/admission" className="site-hero__box">
             <strong>Admission</strong>
-            <span>Conditions, étapes et pièces à fournir pour entrer à la faculté.</span>
-            <em><Arrow /> Voir les conditions</em>
-          </a>
+            <span>Pas encore de matricule ? Déposez votre demande en ligne, la scolarité vous répond.</span>
+            <em><Arrow /> Demander une admission</em>
+          </Link>
         </div>
       </section>
 
@@ -129,7 +129,13 @@ export default function PublicHomePage() {
 
         <section id="admission" className="site-section">
           <div className="site-wrap">
-            <div className="site-head"><h2>Admission</h2></div>
+            <div className="site-head">
+              <h2>Admission</h2>
+              <span className="site-head__actions">
+                <Link className="site-outline" to="/admission/suivi"><Arrow /> Suivre ma demande</Link>
+                <Link className="site-outline site-outline--solid" to="/admission"><Arrow /> Demander une admission</Link>
+              </span>
+            </div>
             <p className="site-lead">
               Première année : baccalauréat, GCE A-Level ou diplôme admis en équivalence.
               Master : une licence.
@@ -142,7 +148,7 @@ export default function PublicHomePage() {
               </ol>
               <aside className="site-docs">
                 <img src={PHOTOS.admission.src} alt={PHOTOS.admission.alt} loading="lazy" />
-                <h3 className="site-mark">Pièces à fournir</h3>
+                <h3 className="site-mark">Pièces à présenter à la scolarité</h3>
                 <ul>{ADMISSION_DOCUMENTS.map((doc) => <li key={doc}>{doc}</li>)}</ul>
                 <p className="site-note">
                   Les brevets de technicien ne sont pas recevables. Dates, montants et liste exacte des pièces

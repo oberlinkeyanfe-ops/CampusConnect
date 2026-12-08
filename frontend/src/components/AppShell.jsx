@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { admissions } from '../api/admissions.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { ROLES } from '../lib/format.js';
 import Icon from './Icon.jsx';
@@ -10,9 +11,11 @@ import { Avatar } from './ui.jsx';
 const NAV = {
   ADMIN: [
     { to: '/scolarite', label: 'Accueil' },
+    { to: '/admissions', label: 'Admissions', badge: true },
     { to: '/etudiants', label: 'Dossiers étudiants' },
     { to: '/cours', label: 'Cours' },
     { to: '/emploi-du-temps', label: 'Emploi du temps' },
+    { to: '/comptes', label: 'Comptes' },
     { to: '/referentiel-cmm', label: 'Référentiel CMM' }
   ],
   LECTURER: [
@@ -40,6 +43,17 @@ export default function AppShell() {
   const location = useLocation();
   const [menu, setMenu] = useState(false);
   const menuRef = useRef(null);
+  const [pending, setPending] = useState(0);
+
+  // Nouvelles demandes d'admission : relevé à l'arrivée, toutes les minutes, et après chaque décision.
+  useEffect(() => {
+    if (session.role !== 'ADMIN') return undefined;
+    const refresh = () => admissions.pendingCount().then(setPending).catch(() => {});
+    refresh();
+    const timer = setInterval(refresh, 60000);
+    window.addEventListener('admissions-changed', refresh);
+    return () => { clearInterval(timer); window.removeEventListener('admissions-changed', refresh); };
+  }, [session.role]);
   const initials = (session.name || session.email || '?')
     .split(/[\s.@]+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
   const isHome = ['/scolarite', '/enseignant'].includes(location.pathname);
@@ -61,6 +75,7 @@ export default function AppShell() {
             {NAV[session.role]?.map((item) => (
               <NavLink key={item.to} to={item.to} className={({ isActive }) => `topnav ${isActive ? 'is-active' : ''}`}>
                 {item.label}
+                {item.badge && pending > 0 && <span className="topnav__badge" aria-label={`${pending} à traiter`}>{pending}</span>}
               </NavLink>
             ))}
           </nav>
