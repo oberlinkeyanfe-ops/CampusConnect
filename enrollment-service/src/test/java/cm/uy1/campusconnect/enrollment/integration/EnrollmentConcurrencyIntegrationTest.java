@@ -90,8 +90,10 @@ class EnrollmentConcurrencyIntegrationTest {
 
     @Test
     void fiftySimultaneousStudentsNeverOverbookATenSeatCourse() throws Exception {
-        // File d'ecoute qui joue le role du Course Service / Notification Service
-        Queue queue = new Queue(TEST_QUEUE, false, false, true);
+        // File d'ecoute qui joue le role du Course Service / Notification Service.
+        // Pas d'auto-suppression : chaque receiveAndConvert(file, delai) ouvre puis annule un
+        // consommateur, et RabbitMQ supprimerait la file des la premiere lecture.
+        Queue queue = new Queue(TEST_QUEUE, false, false, false);
         amqpAdmin.declareQueue(queue);
         amqpAdmin.declareBinding(BindingBuilder.bind(queue).to(campusEventsExchange).with("enrollment.*"));
 
