@@ -88,7 +88,8 @@ export function AuthProvider({ children }) {
       }, { auth: false });
       const credential = await createCredential(started.options, mode);
       const response = await api.post('/auth/passkey/register/verify', {
-        challengeId: started.challengeId, credential
+        challengeId: started.challengeId,
+        credential: JSON.stringify(credential)
       }, { auth: false });
       return open(response.accessToken);
     },
@@ -99,7 +100,8 @@ export function AuthProvider({ children }) {
       const started = await api.post('/auth/passkey/enroll/options', {});
       const credential = await createCredential(started.options, mode);
       const response = await api.post('/auth/passkey/enroll/verify', {
-        challengeId: started.challengeId, credential
+        challengeId: started.challengeId,
+        credential: JSON.stringify(credential)
       });
       if (!response?.success) throw new Error("L'enregistrement n'a pas été confirmé.");
       return true;
@@ -108,9 +110,10 @@ export function AuthProvider({ children }) {
     loginWithPasskey: async (email, mode) => {
       if (!supported()) throw new Error('Votre navigateur ne prend pas en charge la biométrie.');
       const started = await api.post('/auth/passkey/login/options', { email }, { auth: false });
-      const credential = await getCredential(started.options, mode);
+      const credential = await getCredential(started.options, mode, 120000);
       const response = await api.post('/auth/passkey/login/verify', {
-        challengeId: started.challengeId, credential
+        challengeId: started.challengeId,
+        credential: JSON.stringify(credential)
       }, { auth: false });
       return open(response.accessToken);
     },
