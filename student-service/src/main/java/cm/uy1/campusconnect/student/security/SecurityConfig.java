@@ -37,6 +37,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/students/public/**", "/api/students/cmm/model").permitAll()
                         // Connexion de demonstration (profil demo uniquement, sinon ces routes n'existent pas)
                         .requestMatchers("/api/demo/**").permitAll()
+                        // Demande d'admission et suivi : ouverts aux candidats, qui n'ont pas de compte
+                        .requestMatchers(HttpMethod.POST, "/api/students/admissions", "/api/students/admissions/track").permitAll()
                         // Les ecritures administratives sont filtrees avant meme la validation du corps
                         .requestMatchers(HttpMethod.POST, "/api/students").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/students/*").hasRole("ADMIN")

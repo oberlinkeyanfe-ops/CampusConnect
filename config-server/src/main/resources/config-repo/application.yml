@@ -23,6 +23,7 @@ messaging:
   exchange: campus.events
   routing-keys:
     user-registered: user.registered
+    admission-accepted: admission.accepted
     enrollment-created: enrollment.created
     enrollment-cancelled: enrollment.cancelled
 

@@ -66,6 +66,11 @@ export function AuthProvider({ children }) {
       return open(response.accessToken);
     },
 
+    activate: async (identifier, code, password) => {
+      const response = await api.post('/auth/activate', { identifier, code, password }, { auth: false });
+      return open(response.accessToken);
+    },
+
     register: async (firstName, lastName, email, password) => {
       const response = await api.post('/auth/register', {
         firstName,

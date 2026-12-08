@@ -4,8 +4,8 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
 public record LoginRequest(
+        /** Adresse e-mail ou matricule. */
         @NotBlank
-        @Email
         String email,
 
         @NotBlank

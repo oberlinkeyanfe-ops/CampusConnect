@@ -7,10 +7,10 @@ import Logo from '../components/Logo.jsx';
 import { Alert, Button, Field } from '../components/ui.jsx';
 import { PHOTOS } from '../lib/faculty.js';
 
-function passwordError(error, mode) {
+function passwordError(error) {
   if (error?.status === 0) return 'Le serveur ne répond pas. Vérifiez votre connexion puis réessayez.';
-  if (mode === 'login' && error?.status === 401) return 'Adresse e-mail ou mot de passe incorrect.';
-  if (mode === 'register' && error?.status === 409) return 'Un compte existe déjà avec cette adresse. Connectez-vous.';
+  if (error?.status === 401) return 'Identifiant ou mot de passe incorrect.';
+  if (error?.status === 403) return 'Ce compte n\'est pas encore activé. Ouvrez « Activer mon compte » pour choisir votre mot de passe.';
   if (error?.status >= 500) return 'Le service démarre ou est indisponible. Réessayez dans une minute.';
   return error?.message || 'La demande a échoué. Réessayez.';
 }
@@ -21,7 +21,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [mode, setMode] = useState('login');
+  const mode = 'login';
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(null);
@@ -53,7 +53,7 @@ export default function LoginPage() {
 
   const biometricLogin = async (transport) => {
     if (!form.email.trim()) {
-      setError("Saisissez d'abord votre adresse e-mail : elle sert à retrouver vos appareils enregistrés.");
+      setError("Saisissez d'abord votre adresse institutionnelle : elle sert à retrouver vos appareils enregistrés.");
       return;
     }
     setBusy(transport);
@@ -117,37 +117,26 @@ export default function LoginPage() {
             </>
           ) : (
             <>
-              <h2>{mode === 'login' ? 'Connexion' : 'Créer un compte'}</h2>
+              <h2>Connexion</h2>
               {expired && <Alert tone="warning">Votre session a expiré. Reconnectez-vous.</Alert>}
               {error && <Alert>{error}</Alert>}
 
               <form onSubmit={submit} className="stack">
-                {mode === 'register' && (
-                  <div className="form-grid form-grid--two">
-                    <Field label="Prénom" required>
-                      <input value={form.firstName} onChange={set('firstName')} required autoComplete="given-name" />
-                    </Field>
-                    <Field label="Nom" required>
-                      <input value={form.lastName} onChange={set('lastName')} required autoComplete="family-name" />
-                    </Field>
-                  </div>
-                )}
-                <Field label="Adresse e-mail" required>
-                  <input type="email" value={form.email} onChange={set('email')} required
-                         autoComplete="username webauthn" placeholder="prenom.nom@exemple.cm" />
+                <Field label="Adresse institutionnelle ou matricule" required>
+                  <input value={form.email} onChange={set('email')} required
+                         autoComplete="username webauthn" placeholder="prenom@campus-connect.com" />
                 </Field>
-                <Field label="Mot de passe" required hint={mode === 'register' ? '8 caractères au moins.' : undefined}>
+                <Field label="Mot de passe" required>
                   <div className="password-field">
                     <input type={showPassword ? 'text' : 'password'} value={form.password} onChange={set('password')}
-                           required minLength={mode === 'register' ? 8 : undefined}
-                           autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
+                           required autoComplete="current-password" />
                     <button type="button" className="password-toggle" onClick={() => setShowPassword((v) => !v)}>
                       {showPassword ? 'Masquer' : 'Afficher'}
                     </button>
                   </div>
                 </Field>
                 <Button type="submit" className="btn--block" loading={busy === 'password'} disabled={!!busy}>
-                  {mode === 'login' ? 'Se connecter' : 'Créer mon compte'}
+                  Se connecter
                 </Button>
               </form>
 
@@ -166,10 +155,11 @@ export default function LoginPage() {
                 </div>
               )}
 
-              <button type="button" className="link login__switch"
-                      onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(null); }}>
-                {mode === 'login' ? 'Pas encore de compte ? Créer un compte' : 'Déjà un compte ? Se connecter'}
-              </button>
+              <ul className="login__links">
+                <li><Link to="/activation">Première connexion ? Activer mon compte</Link></li>
+                <li><Link to="/admission">Pas encore de matricule ? Demander une admission</Link></li>
+                <li><Link to="/admission/suivi">Suivre ma demande d'admission</Link></li>
+              </ul>
             </>
           )}
         </div>

@@ -39,6 +39,7 @@ public class SecurityConfig {
                     "/error",
                     "/api/auth/register",
                     "/api/auth/login",
+                    "/api/auth/activate",
                     "/api/auth/passkey/register/options",
                     "/api/auth/passkey/register/verify",
                     "/api/auth/passkey/login/options",
@@ -47,6 +48,7 @@ public class SecurityConfig {
                     "/actuator/health/**",
                     "/actuator/prometheus"
                 ).permitAll()
+                .requestMatchers("/api/auth/accounts", "/api/auth/accounts/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
             )
             .addFilterBefore(

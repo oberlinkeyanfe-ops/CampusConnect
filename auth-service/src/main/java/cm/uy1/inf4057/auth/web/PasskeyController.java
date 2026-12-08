@@ -18,8 +18,11 @@ import java.util.UUID;
 public class PasskeyController {
 
     private final PasskeyService passkeyService;
+    private final cm.uy1.inf4057.auth.user.AccountService accounts;
 
-    public PasskeyController(PasskeyService passkeyService) {
+    public PasskeyController(PasskeyService passkeyService,
+                             cm.uy1.inf4057.auth.user.AccountService accounts) {
+        this.accounts = accounts;
         this.passkeyService = passkeyService;
     }
 
@@ -27,6 +30,7 @@ public class PasskeyController {
     @ResponseStatus(HttpStatus.OK)
     public PasskeyOptionsResponse registerOptions(
             @Valid @RequestBody RegisterRequest request) {
+        accounts.requireSelfRegistration();
         return passkeyService.startRegistration(request);
     }
 
